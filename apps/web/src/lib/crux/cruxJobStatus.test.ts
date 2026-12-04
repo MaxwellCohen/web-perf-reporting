@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { cruxJobTerminalError } from "./cruxJobStatus";
+import {
+  cruxFailedSlotErrors,
+  cruxJobTerminalError,
+  cruxPartialFailureSummary,
+  formatCruxSlotLabel,
+} from "./cruxJobStatus";
 
 describe("cruxJobTerminalError", () => {
   it("returns null when at least one slot is ready", () => {
     expect(
-      cruxJobTerminalError(
-        [{ status: "ready" }, { status: "pending" }],
-        { timedOut: true },
-      ),
+      cruxJobTerminalError([{ status: "ready" }, { status: "pending" }], { timedOut: true }),
     ).toBeNull();
   });
 
@@ -31,5 +33,40 @@ describe("cruxJobTerminalError", () => {
     expect(
       cruxJobTerminalError([{ status: "pending" }, { status: "pending" }], { timedOut: true }),
     ).toMatch(/longer than expected/i);
+  });
+});
+
+describe("formatCruxSlotLabel", () => {
+  it("labels scope and form factor", () => {
+    expect(formatCruxSlotLabel("originPHONE")).toBe("Origin · Phone");
+    expect(formatCruxSlotLabel("urlAll")).toBe("URL · All devices");
+  });
+});
+
+describe("cruxPartialFailureSummary", () => {
+  it("lists failed scopes when other slots are ready", () => {
+    expect(
+      cruxPartialFailureSummary([
+        { key: "originAll", status: "ready" },
+        { key: "urlPHONE", status: "failed", error: "no data" },
+      ]),
+    ).toBe("Some scopes could not be loaded: URL · Phone.");
+  });
+
+  it("returns null when nothing is ready (terminal error covers that)", () => {
+    expect(
+      cruxPartialFailureSummary([{ key: "originAll", status: "failed", error: "x" }]),
+    ).toBeNull();
+  });
+});
+
+describe("cruxFailedSlotErrors", () => {
+  it("maps failed keys to messages", () => {
+    expect(
+      cruxFailedSlotErrors([
+        { key: "originPHONE", status: "failed", error: "quota" },
+        { key: "urlAll", status: "ready" },
+      ]),
+    ).toEqual({ originPHONE: "quota" });
   });
 });

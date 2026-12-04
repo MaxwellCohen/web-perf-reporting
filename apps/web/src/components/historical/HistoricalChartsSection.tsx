@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { LoadingMessage } from "@/components/common/LoadingMessage";
 import type { DeviceType, Scope } from "@/components/latest-crux/types";
+import { cruxFailedSlotErrors, cruxPartialFailureSummary } from "@/lib/crux/cruxJobStatus";
 import { useCruxJob } from "@/lib/crux/useCruxJob";
 import type { CruxReport } from "@/lib/schema";
 
@@ -29,9 +30,20 @@ export function HistoricalChartsSection({ url }: { url: string }) {
     reportMap[slot.key as `${Scope}${DeviceType}`] = (slot.reports ?? null) as CruxReport[] | null;
   }
 
+  const partialFailure = cruxPartialFailureSummary(snapshot.slots);
+
   return (
     <div className="mt-4 flex flex-col">
-      <HistoricalDashboard reportMap={reportMap} pendingKeys={pending.map((slot) => slot.key)} />
+      {partialFailure ? (
+        <p className="text-destructive mb-2 text-center text-sm" role="status">
+          {partialFailure}
+        </p>
+      ) : null}
+      <HistoricalDashboard
+        reportMap={reportMap}
+        pendingKeys={pending.map((slot) => slot.key)}
+        failedByKey={cruxFailedSlotErrors(snapshot.slots)}
+      />
     </div>
   );
 }
