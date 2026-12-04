@@ -53,6 +53,15 @@ export function buildLlmsTxt(siteUrl: string): string {
 - Run each audit 3 times (re-run the command) and compare medians. Revert changes that fail tests or don't help.
 - End with a before/after table.
 
+## Chrome UX Report (real-user Core Web Vitals)
+
+Field data from CrUX for a public origin or URL (no API key):
+
+  curl -s "${siteUrl}/api/agent/crux?url=https://example.com&format=md"
+  curl -s "${siteUrl}/api/agent/crux?url=https://example.com&kind=history&format=json"
+
+\`kind\` is \`current\` (default) or \`history\`. Markdown lists p75 LCP/INP/CLS/FCP/TTFB per origin/URL × device scope; JSON has the same under \`scopes[]\`. Bare domains like \`example.com\` work. Rate-limited.
+
 ## Streaming timing (when does the HTML actually finish?)
 
 Streaming frameworks (Next.js, etc.) send the shell fast, then stream Suspense content as slow data resolves, so total document time can be dominated by one late chunk. This records when each chunk of the HTML arrives and reports the idle "waiting" gaps.
