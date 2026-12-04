@@ -1,3 +1,4 @@
+import { isPlausibleWebHost } from "@/lib/plausibleWebHost";
 import { updateURl } from "@/lib/utils";
 import { parseLighthouseViewerGistId } from "@/lib/viewer/lighthouseViewerGist";
 
@@ -17,6 +18,7 @@ export function isSiteUrl(value: string): boolean {
   try {
     const url = new URL(candidate);
     if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+    if (!isPlausibleWebHost(url.hostname)) return false;
     return !(url.hostname === "pagespeed.web.dev" && url.pathname.startsWith("/analysis/"));
   } catch {
     return false;

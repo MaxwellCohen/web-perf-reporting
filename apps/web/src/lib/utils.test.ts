@@ -85,5 +85,7 @@ describe("utils", () => {
     );
     expect(updateURl("https://staging.example.com/path")).toBe("https://staging.example.com/path");
     expect(updateURl("nota url")).toBe("");
+    expect(updateURl("nota")).toBe("");
+    expect(updateURl("http://localhost:3000")).toBe("http://localhost:3000");
   });
 });
