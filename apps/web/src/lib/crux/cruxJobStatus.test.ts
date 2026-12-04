@@ -4,6 +4,7 @@ import {
   cruxJobTerminalError,
   cruxPartialFailureSummary,
   formatCruxSlotLabel,
+  readJsonError,
 } from "./cruxJobStatus";
 
 describe("cruxJobTerminalError", () => {
@@ -68,5 +69,30 @@ describe("cruxFailedSlotErrors", () => {
         { key: "urlAll", status: "ready" },
       ]),
     ).toEqual({ originPHONE: "quota" });
+  });
+});
+
+describe("readJsonError", () => {
+  it("prefers a trimmed error field from the JSON body", async () => {
+    const response = {
+      json: async () => ({ error: "  boom  " }),
+    } as Response;
+    await expect(readJsonError(response, "fallback")).resolves.toBe("boom");
+  });
+
+  it("falls back when the body is not JSON or has no error", async () => {
+    await expect(
+      readJsonError({ json: async () => ({}) } as Response, "fallback"),
+    ).resolves.toBe("fallback");
+    await expect(
+      readJsonError(
+        {
+          json: async () => {
+            throw new Error("nope");
+          },
+        } as unknown as Response,
+        "fallback",
+      ),
+    ).resolves.toBe("fallback");
   });
 });
