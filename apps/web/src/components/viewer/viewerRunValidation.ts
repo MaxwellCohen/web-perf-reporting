@@ -1,6 +1,6 @@
 import type { ViewerRunState } from "@/components/viewer/ViewerRunSlot";
 import { parseLighthouseViewerGistId } from "@/lib/viewer/lighthouseViewerGist";
-import { isSiteUrl } from "@/lib/viewer/siteUrl";
+import { isSiteUrl, normalizeSiteUrl } from "@/lib/viewer/siteUrl";
 import { parseViewerJsonString } from "@/components/viewer/parseViewerJson";
 
 export type RunValidation =
@@ -20,6 +20,7 @@ function describeJsonError(error: unknown, text: string): string {
 export function detectRunInput(raw: string): "psi" | "text" | "unknown" {
   const trimmed = raw.trim();
   if (/^https?:\/\//i.test(trimmed)) return "psi";
+  if (normalizeSiteUrl(trimmed)) return "psi";
   if (trimmed.startsWith("{") || trimmed.startsWith("[")) return "text";
   return "unknown";
 }
