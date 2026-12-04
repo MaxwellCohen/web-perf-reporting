@@ -10,7 +10,8 @@ import { updateURl } from "@/lib/utils";
 import Link from "next/link";
 import { useId, useSyncExternalStore } from "react";
 
-const emptyRecent = (): string[] => [];
+const EMPTY_RECENT: string[] = [];
+const emptyRecent = () => EMPTY_RECENT;
 
 export const UrlLookupForm = () => {
   const id = useId();

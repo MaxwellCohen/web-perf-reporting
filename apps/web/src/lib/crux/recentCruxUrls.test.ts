@@ -18,4 +18,11 @@ describe("recentCruxUrls", () => {
     ]);
     expect(readRecentCruxUrls()).toEqual(["https://a.example", "https://b.example"]);
   });
+
+  it("ignores implausible hosts and normalizes bare domains", () => {
+    expect(rememberRecentCruxUrl("nota")).toEqual([]);
+    expect(rememberRecentCruxUrl("example.com")).toEqual(["https://example.com"]);
+    window.localStorage.setItem("crux-recent-urls", JSON.stringify(["nota", "javascript:alert(1)"]));
+    expect(readRecentCruxUrls()).toEqual([]);
+  });
 });

@@ -1,3 +1,5 @@
+import { updateURl } from "@/lib/utils";
+
 const STORAGE_KEY = "crux-recent-urls";
 const MAX = 8;
 const EMPTY: string[] = [];
@@ -11,7 +13,12 @@ function parseRecent(raw: string | null): string[] {
   try {
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return EMPTY;
-    const urls = parsed.filter((item): item is string => typeof item === "string").slice(0, MAX);
+    const urls = parsed
+      .filter((item): item is string => typeof item === "string")
+      .map((item) => updateURl(item))
+      .filter(Boolean)
+      .filter((url, index, list) => list.indexOf(url) === index)
+      .slice(0, MAX);
     return urls.length ? urls : EMPTY;
   } catch {
     return EMPTY;
@@ -35,9 +42,9 @@ export function readRecentCruxUrls(): string[] {
 }
 
 export function rememberRecentCruxUrl(url: string): string[] {
-  const trimmed = url.trim();
-  if (!trimmed || typeof window === "undefined") return readRecentCruxUrls();
-  const next = [trimmed, ...readRecentCruxUrls().filter((item) => item !== trimmed)].slice(0, MAX);
+  const normalized = updateURl(url);
+  if (!normalized || typeof window === "undefined") return readRecentCruxUrls();
+  const next = [normalized, ...readRecentCruxUrls().filter((item) => item !== normalized)].slice(0, MAX);
   const serialized = JSON.stringify(next);
   try {
     window.localStorage.setItem(STORAGE_KEY, serialized);

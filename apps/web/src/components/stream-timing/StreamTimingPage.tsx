@@ -29,8 +29,14 @@ const getHashSnapshot = () =>
 const getServerHashSnapshot = () => JSON.stringify({ hash: "", search: "" });
 
 export default function StreamTimingPage() {
-  const locationKey = useSyncExternalStore(subscribeHash, getHashSnapshot, getServerHashSnapshot);
-  const { hash, search } = JSON.parse(locationKey) as { hash: string; search: string };
+  // pushState does not emit popstate/hashchange; epoch forces a re-read of window.location.
+  const storeKey = useSyncExternalStore(subscribeHash, getHashSnapshot, getServerHashSnapshot);
+  const [historyEpoch, setHistoryEpoch] = useState(0);
+  const bumpHistory = () => setHistoryEpoch((n) => n + 1);
+  void storeKey;
+  void historyEpoch;
+  const hash = typeof window !== "undefined" ? window.location.hash : "";
+  const search = typeof window !== "undefined" ? window.location.search : "";
   const fromHash = readStreamHash(hash);
   const prefillUrl = streamPrefillUrl(search, hash);
 
@@ -47,11 +53,12 @@ export default function StreamTimingPage() {
 
   const inflight = useRef<AbortController | null>(null);
   const pushed = useRef(false);
+  const prevHash = useRef(hash);
 
-  // Prefer an in-progress form edit, then a live measurement, then a share hash, then ?url=.
-  const measurement = fromHash?.a ?? runResult?.measurement ?? null;
-  const measurement2 = fromHash ? fromHash.b : (runResult?.measurement2 ?? null);
-  const fromLink = Boolean(fromHash);
+  // Live runs win over a share hash so a fresh measure is not labeled "from a link".
+  const measurement = runResult?.measurement ?? fromHash?.a ?? null;
+  const measurement2 = runResult ? runResult.measurement2 : (fromHash?.b ?? null);
+  const fromLink = Boolean(fromHash) && !runResult;
   const url = urlDraft ?? measurement?.url ?? prefillUrl;
   const url2 = url2Draft ?? measurement2?.url ?? "";
 
@@ -62,6 +69,7 @@ export default function StreamTimingPage() {
       return;
     }
     window.history.pushState(null, "", window.location.pathname);
+    bumpHistory();
     setRunResult(null);
     setUrlDraft(null);
     setUrl2Draft(null);
@@ -101,6 +109,7 @@ export default function StreamTimingPage() {
       // push (not replace) so the browser Back button returns to the previous view
       window.history.pushState(null, "", body.shareUrl.replace(/^https?:\/\/[^/]+/, ""));
       pushed.current = true;
+      bumpHistory();
     } catch (e) {
       if (controller.signal.aborted) return;
       setError(e instanceof Error ? e.message : "Measurement failed");
@@ -112,12 +121,21 @@ export default function StreamTimingPage() {
     }
   }, []);
 
-  // Hash navigation cancels an in-flight measure; visible state comes from the hash store above.
+  // Share-hash navigation cancels an in-flight measure; leaving a share hash drops a paired run.
   useEffect(() => {
-    if (!fromHash) return;
-    inflight.current?.abort();
-    inflight.current = null;
-  }, [fromHash]);
+    const hadShare = Boolean(readStreamHash(prevHash.current));
+    const hasShare = Boolean(readStreamHash(hash));
+    prevHash.current = hash;
+    if (hasShare) {
+      inflight.current?.abort();
+      inflight.current = null;
+      return;
+    }
+    if (hadShare) {
+      pushed.current = false;
+      setRunResult(null);
+    }
+  }, [hash]);
 
   const measuring = fromHash ? false : loading;
 
