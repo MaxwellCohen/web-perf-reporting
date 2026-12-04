@@ -1,7 +1,7 @@
 import type { LhJsonFileEntry, LhJsonTextEntry } from "@/components/lh/types";
 import { PageSpeedInsights } from "@/lib/schema";
 import { parseViewerJsonString } from "@/components/viewer/parseViewerJson";
-import { isSiteUrl } from "@/lib/viewer/siteUrl";
+import { normalizeSiteUrl } from "@/lib/viewer/siteUrl";
 import { requestPageSpeedData } from "@/lib/services/pageSpeedInsights.service";
 import { fetchPageSpeedInsightsByPublicId } from "@/lib/page-speed-insights/pageSpeedInsightsClient";
 import { prefixPsiReportLabels, resolvePsiRunLabels } from "@/lib/viewer/psiCompareLabels";
@@ -42,7 +42,8 @@ async function importPsiShare(url: string): Promise<CollectedReports> {
   if (!trimmed) {
     throw new Error("Enter a PageSpeed Insights share URL");
   }
-  if (isSiteUrl(trimmed)) return runSiteReport(trimmed);
+  const siteUrl = normalizeSiteUrl(trimmed);
+  if (siteUrl) return runSiteReport(siteUrl);
 
   const response = await fetch("/api/viewer/psi-share", {
     method: "POST",

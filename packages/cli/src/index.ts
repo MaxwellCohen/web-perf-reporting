@@ -41,12 +41,57 @@ const stream = defineCommand({
   },
 });
 
+const delivery = defineCommand({
+  meta: {
+    name: "web-perf-report delivery",
+    description:
+      "Check a page for ghost errors (2xx responses whose body arrives incomplete). Works for localhost; fetches the document and its scripts/styles like a crawler.",
+  },
+  args: {
+    url: { type: "positional", required: true, description: "Page URL, e.g. http://localhost:3000" },
+    format: { type: "string", default: "md", description: "md | json" },
+    runs: { type: "string", default: "1", description: "1–3 fetch attempts per resource" },
+    ua: { type: "string", default: "googlebot", description: "googlebot | chrome" },
+    "slow-read": { type: "boolean", description: "Read the body slowly so server write timeouts can fire" },
+  },
+  async run({ args }) {
+    if (!["md", "json"].includes(args.format)) {
+      console.error("Error: --format must be md or json");
+      process.exit(1);
+    }
+    if (!["googlebot", "chrome"].includes(args.ua)) {
+      console.error("Error: --ua must be googlebot or chrome");
+      process.exit(1);
+    }
+    const runs = Number(args.runs);
+    if (!Number.isInteger(runs) || runs < 1 || runs > 3) {
+      console.error("Error: --runs must be 1, 2 or 3");
+      process.exit(1);
+    }
+    try {
+      const { runDelivery } = await import("./delivery.js");
+      const out = await runDelivery({
+        url: args.url,
+        format: args.format as Format,
+        runs,
+        ua: args.ua as "googlebot" | "chrome",
+        slowRead: Boolean(args["slow-read"]),
+        onProgress: (m) => console.error(m),
+      });
+      process.stdout.write(out.endsWith("\n") ? out : `${out}\n`);
+    } catch (e) {
+      console.error(`Error: ${e instanceof Error ? e.message : String(e)}`);
+      process.exit(1);
+    }
+  },
+});
+
 const main = defineCommand({
   meta: {
     name: "web-perf-report",
     version,
     description:
-      "Run Lighthouse on a URL and print a ranked performance report. `web-perf-report trace <file>` analyzes a Chrome trace; `web-perf-report stream <url>` measures streamed-HTML chunk timing; `web-perf-report mcp` starts the MCP server (stdio).",
+      "Run Lighthouse on a URL and print a ranked performance report. Subcommands: `trace`, `stream`, `delivery`, `mcp`.",
   },
   args: {
     url: { type: "positional", required: false, description: "URL to audit" },
@@ -84,6 +129,7 @@ const main = defineCommand({
 const argv = process.argv.slice(2);
 const sub = firstPositional(argv);
 if (sub === "stream") void runMain(stream, { rawArgs: dropFirstPositional(argv) });
+else if (sub === "delivery") void runMain(delivery, { rawArgs: dropFirstPositional(argv) });
 else if (sub === "mcp") void runMain(mcp);
 else if (sub === "trace") {
   const { runTraceCli } = await import("./traceCli.js");

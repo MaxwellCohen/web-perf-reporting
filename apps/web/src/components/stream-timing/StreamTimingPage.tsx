@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { analyze } from "@/lib/stream-timing/analyze";
 import { decodeMeasurement } from "@/lib/stream-timing/share";
+import { normalizeStreamFormUrl } from "@/lib/stream-timing/streamFormUrl";
 import type { StreamMeasurement } from "@/lib/stream-timing/types";
 import { CompareTable } from "./CompareTable";
 import { StreamResult } from "./StreamResult";
@@ -26,7 +27,6 @@ export default function StreamTimingPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [origin, setOrigin] = useState("");
   const [cmdCopied, setCmdCopied] = useState(false);
   const [fromLink, setFromLink] = useState(false);
 
@@ -112,7 +112,6 @@ export default function StreamTimingPage() {
       setUrl2(fromHash.b?.url ?? "");
       setCopied(false);
     };
-    setOrigin(window.location.origin);
     syncFromHash();
     // A ?url= link only prefills the input; measuring needs an explicit click so links can't trigger fetches.
     const q = new URLSearchParams(window.location.search).get("url");
@@ -127,7 +126,9 @@ export default function StreamTimingPage() {
     a && b
       ? Math.max(a.lastByteMs, b.lastByteMs, measurement?.totalMs ?? 0, measurement2?.totalMs ?? 0)
       : undefined;
-  const runCommand = `npx -y @maxwellcohen/web-perf-report stream ${shellQuote(url.trim() || "http://localhost:3000")}${url2.trim() ? ` ${shellQuote(url2.trim())}` : ""}`;
+  const primaryUrl = normalizeStreamFormUrl(url) ?? (url.trim() || "http://localhost:3000");
+  const compareUrl = normalizeStreamFormUrl(url2);
+  const runCommand = `npx -y @maxwellcohen/web-perf-report stream ${shellQuote(primaryUrl)}${compareUrl ? ` ${shellQuote(compareUrl)}` : ""}`;
 
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-6 p-4">
@@ -136,28 +137,49 @@ export default function StreamTimingPage() {
         className="flex flex-col gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          if (url.trim()) void run(url.trim(), url2.trim() || undefined);
+          const target = normalizeStreamFormUrl(url);
+          if (!target) {
+            setError(url.trim() ? "Enter a valid URL" : "Enter a URL to measure");
+            return;
+          }
+          const compareRaw = url2.trim();
+          const compare = compareRaw ? normalizeStreamFormUrl(url2) : undefined;
+          if (compareRaw && !compare) {
+            setError("Enter a valid compare URL");
+            return;
+          }
+          setUrl(target);
+          if (compare) setUrl2(compare);
+          void run(target, compare ?? undefined);
         }}
       >
-        <div className="flex gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <input
-            className="flex-1 rounded-md border bg-background px-3 py-2 text-sm"
+            className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm"
             placeholder="https://example.com"
             aria-label="URL to measure"
+            inputMode="url"
+            autoComplete="url"
             value={url}
             onChange={(e) => {
               setUrl(e.target.value);
               setCmdCopied(false);
             }}
           />
-          <button className="rounded-md border px-4 py-2 text-sm font-medium" disabled={loading}>
+          <button
+            type="submit"
+            className="rounded-md border px-4 py-2 text-sm font-medium"
+            disabled={loading}
+          >
             {loading ? "Measuring…" : url2.trim() ? "Compare" : "Measure"}
           </button>
         </div>
         <input
-          className="rounded-md border bg-background px-3 py-2 text-sm"
+          className="min-w-0 rounded-md border bg-background px-3 py-2 text-sm"
           placeholder="Compare with another URL (optional)"
           aria-label="URL to compare against"
+          inputMode="url"
+          autoComplete="url"
           value={url2}
           onChange={(e) => {
             setUrl2(e.target.value);
@@ -165,7 +187,11 @@ export default function StreamTimingPage() {
           }}
         />
       </form>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error ? (
+        <p className="text-destructive text-sm" role="alert">
+          {error}
+        </p>
+      ) : null}
       <div className="flex flex-col gap-1">
         <p className="text-xs text-muted-foreground">
           Or run it from your terminal with the CLI (needed for localhost). The URL(s) above are

@@ -50,9 +50,11 @@ function filterCruxReportsByDateRange(
 export function HistoricalDashboard({
   reportMap,
   pendingKeys = [],
+  failedByKey = {},
 }: {
   reportMap: Record<`${Scope}${DeviceType}`, CruxReport[] | null>;
   pendingKeys?: readonly string[];
+  failedByKey?: Readonly<Record<string, string>>;
 }) {
   const [ChartType, setChartType] = useState("bar");
   const [reportScope, setReportScope] = useState<Scope>("origin");
@@ -61,6 +63,7 @@ export function HistoricalDashboard({
 
   const slotKey = `${reportScope}${deviceType}` as `${Scope}${DeviceType}`;
   const slotPending = pendingKeys.includes(slotKey);
+  const slotFailed = failedByKey[slotKey];
   const allReports = reportMap[slotKey] || [];
 
   // Calculate available date range from reports
@@ -128,6 +131,10 @@ export function HistoricalDashboard({
         </PerformanceOptions>
         {slotPending ? (
           <LoadingMessage variant="crux" />
+        ) : slotFailed ? (
+          <p className="text-destructive mt-4 text-center" role="status">
+            {slotFailed}
+          </p>
         ) : (
           <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(14.5rem,1fr))] flex-wrap gap-1">
             <HistoricalPerformanceCard
@@ -168,7 +175,7 @@ export function HistoricalDashboard({
             />
           </div>
         )}
-        {!slotPending ? (
+        {!slotPending && !slotFailed ? (
           <AdMetricsTable
             className="mt-1"
             metrics={latestReport?.record?.metrics}
