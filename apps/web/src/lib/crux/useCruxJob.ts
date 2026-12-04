@@ -28,6 +28,9 @@ export function useCruxJob(kind: "current" | "history", pageUrl: string) {
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
+    // Clear prior job UI immediately so a failed URL does not stick after a successful retry.
+    setSnapshot(null);
+    setError(null);
 
     async function load() {
       const started = await fetch(`/api/crux/${kind}`, {
@@ -58,8 +61,7 @@ export function useCruxJob(kind: "current" | "history", pageUrl: string) {
 
       if (!cancelled) {
         setSnapshot(job);
-        const terminal = cruxJobTerminalError(job.slots, { timedOut: Date.now() >= deadline });
-        if (terminal) setError(terminal);
+        setError(cruxJobTerminalError(job.slots, { timedOut: Date.now() >= deadline }));
       }
     }
 

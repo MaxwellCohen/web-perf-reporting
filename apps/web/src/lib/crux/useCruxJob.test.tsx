@@ -40,6 +40,30 @@ describe("useCruxJob", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("clears a previous error when a later job succeeds", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ error: "WORKER_URL is not set" }, false))
+      .mockResolvedValueOnce(jsonResponse(readySnapshot));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { result, rerender } = renderHook(
+      ({ url }: { url: string }) => useCruxJob("current", url),
+      { initialProps: { url: "https://fail.example" } },
+    );
+
+    await waitFor(() => {
+      expect(result.current.error).toBe("WORKER_URL is not set");
+    });
+
+    rerender({ url: "https://example.com" });
+
+    await waitFor(() => {
+      expect(result.current.snapshot?.jobId).toBe("job-1");
+      expect(result.current.error).toBeNull();
+    });
+  });
+
   it("surfaces API error bodies when starting a job fails", async () => {
     vi.stubGlobal(
       "fetch",

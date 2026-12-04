@@ -11,4 +11,9 @@ describe("isSiteUrl", () => {
   it("rejects PSI share links", () => {
     expect(isSiteUrl("https://pagespeed.web.dev/analysis/https-example-com/abc")).toBe(false);
   });
+
+  it("rejects empty and invalid values", () => {
+    expect(isSiteUrl("")).toBe(false);
+    expect(normalizeSiteUrl("nota url")).toBeNull();
+  });
 });

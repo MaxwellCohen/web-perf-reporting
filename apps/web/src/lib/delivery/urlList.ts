@@ -8,18 +8,20 @@ export const MAX_BULK_URLS = 50;
 export function parseUrlList(
   text: string,
   max = MAX_BULK_URLS,
-): { urls: string[]; dropped: number } {
+): { urls: string[]; dropped: number; invalid: number } {
   const seen = new Set<string>();
+  let invalid = 0;
   for (const line of text.split(/\r?\n/)) {
     if (line.trim().startsWith("#")) continue;
     for (const token of line.split(/[\s,]+/)) {
       if (!token) continue;
       const normalized = updateURl(token);
       if (normalized) seen.add(normalized);
+      else invalid += 1;
     }
   }
   const all = [...seen];
-  return { urls: all.slice(0, max), dropped: Math.max(0, all.length - max) };
+  return { urls: all.slice(0, max), dropped: Math.max(0, all.length - max), invalid };
 }
 
 export type BulkRow = {
