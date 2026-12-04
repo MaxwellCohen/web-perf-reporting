@@ -5,6 +5,8 @@ import { useId } from "react";
 
 export const UrlLookupForm = () => {
   const id = useId();
+  const inputId = `url-${id}`;
+  const hintId = `url-hint-${id}`;
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     // Dynamic import keeps posthog-js out of the initial client bundle.
     // Analytics is fire-and-forget; failures must not break form submit.
@@ -17,19 +19,32 @@ export const UrlLookupForm = () => {
   };
 
   return (
-    <div className="mx-auto flex flex-col max-w-[80ch] gap-3">
-      <label htmlFor={`url-${id}`} className="w-full">
-        Enter an url:
+    <div className="mx-auto flex w-full max-w-[80ch] flex-col gap-3 px-4 sm:px-0">
+      <label htmlFor={inputId} className="w-full text-sm font-medium">
+        URL
       </label>
-      <form className="mx-auto flex w-full max-w-[80ch] gap-3" method="GET" onSubmit={handleSubmit}>
+      <p id={hintId} className="text-muted-foreground -mt-1 text-sm">
+        Paste a full URL or a bare domain like example.com.
+      </p>
+      <form
+        className="flex w-full flex-col gap-3 sm:flex-row sm:items-stretch"
+        method="GET"
+        onSubmit={handleSubmit}
+      >
         <Input
-          id={`url-${id}`}
-          className="min-w-[60]"
-          type="url"
+          id={inputId}
+          className="min-w-0 flex-1"
+          type="text"
+          inputMode="url"
+          autoComplete="url"
           name="url"
+          required
+          aria-describedby={hintId}
           placeholder="https://example.com"
         />
-        <Button>Submit</Button>
+        <Button type="submit" className="sm:w-auto">
+          Look up
+        </Button>
       </form>
     </div>
   );

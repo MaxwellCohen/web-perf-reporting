@@ -10,19 +10,22 @@ vi.mock("posthog-js", () => ({
 }));
 
 describe("UrlLookupForm", () => {
-  it("renders an accessible url input form", () => {
+  it("renders an accessible text URL field that accepts bare domains", () => {
     render(<UrlLookupForm />);
 
-    const input = screen.getByLabelText("Enter an url:");
-    expect(input).toHaveAttribute("type", "url");
+    const input = screen.getByLabelText("URL");
+    expect(input).toHaveAttribute("type", "text");
+    expect(input).toHaveAttribute("inputMode", "url");
     expect(input).toHaveAttribute("name", "url");
-    expect(screen.getByRole("button", { name: "Submit" })).toBeInTheDocument();
+    expect(input).toHaveAttribute("required");
+    expect(screen.getByText(/bare domain/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Look up" })).toBeInTheDocument();
   });
 
   it("captures the submitted URL in analytics", async () => {
     const { container } = render(<UrlLookupForm />);
 
-    const input = container.querySelector<HTMLInputElement>('input[type="url"]')!;
+    const input = container.querySelector<HTMLInputElement>('input[name="url"]')!;
     const form = input.closest("form")!;
 
     fireEvent.change(input, { target: { value: "https://example.com" } });

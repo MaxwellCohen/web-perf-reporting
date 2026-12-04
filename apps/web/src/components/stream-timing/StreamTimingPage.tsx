@@ -27,7 +27,6 @@ export default function StreamTimingPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [origin, setOrigin] = useState("");
   const [cmdCopied, setCmdCopied] = useState(false);
   const [fromLink, setFromLink] = useState(false);
 
@@ -113,7 +112,6 @@ export default function StreamTimingPage() {
       setUrl2(fromHash.b?.url ?? "");
       setCopied(false);
     };
-    setOrigin(window.location.origin);
     syncFromHash();
     // A ?url= link only prefills the input; measuring needs an explicit click so links can't trigger fetches.
     const q = new URLSearchParams(window.location.search).get("url");
@@ -155,25 +153,33 @@ export default function StreamTimingPage() {
           void run(target, compare ?? undefined);
         }}
       >
-        <div className="flex gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <input
-            className="flex-1 rounded-md border bg-background px-3 py-2 text-sm"
+            className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm"
             placeholder="https://example.com"
             aria-label="URL to measure"
+            inputMode="url"
+            autoComplete="url"
             value={url}
             onChange={(e) => {
               setUrl(e.target.value);
               setCmdCopied(false);
             }}
           />
-          <button className="rounded-md border px-4 py-2 text-sm font-medium" disabled={loading}>
+          <button
+            type="submit"
+            className="rounded-md border px-4 py-2 text-sm font-medium"
+            disabled={loading}
+          >
             {loading ? "Measuring…" : url2.trim() ? "Compare" : "Measure"}
           </button>
         </div>
         <input
-          className="rounded-md border bg-background px-3 py-2 text-sm"
+          className="min-w-0 rounded-md border bg-background px-3 py-2 text-sm"
           placeholder="Compare with another URL (optional)"
           aria-label="URL to compare against"
+          inputMode="url"
+          autoComplete="url"
           value={url2}
           onChange={(e) => {
             setUrl2(e.target.value);
@@ -181,7 +187,11 @@ export default function StreamTimingPage() {
           }}
         />
       </form>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error ? (
+        <p className="text-destructive text-sm" role="alert">
+          {error}
+        </p>
+      ) : null}
       <div className="flex flex-col gap-1">
         <p className="text-xs text-muted-foreground">
           Or run it from your terminal with the CLI (needed for localhost). The URL(s) above are

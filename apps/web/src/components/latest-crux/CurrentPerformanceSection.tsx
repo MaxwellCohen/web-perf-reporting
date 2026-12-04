@@ -27,7 +27,11 @@ export function CurrentPerformanceSection({ url }: { url: string }) {
   const { snapshot, error } = useCruxJob("current", url);
 
   if (error) {
-    return <p className="text-destructive mt-4 text-center">{error}</p>;
+    return (
+      <p className="text-destructive mt-4 text-center" role="alert">
+        {error}
+      </p>
+    );
   }
 
   const pending = snapshot?.slots.filter((slot) => slot.status === "pending") ?? [];
