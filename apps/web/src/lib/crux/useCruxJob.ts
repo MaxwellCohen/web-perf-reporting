@@ -1,5 +1,6 @@
 "use client";
 
+import { cruxJobTerminalError, readJsonError } from "@/lib/crux/cruxJobStatus";
 import { useEffect, useState } from "react";
 
 type CruxJobSlot = {
@@ -35,7 +36,9 @@ export function useCruxJob(kind: "current" | "history", pageUrl: string) {
         body: JSON.stringify({ url: pageUrl }),
         signal: controller.signal,
       });
-      if (!started.ok) throw new Error("Could not start the CrUX lookup");
+      if (!started.ok) {
+        throw new Error(await readJsonError(started, "Could not start the CrUX lookup"));
+      }
       let job = (await started.json()) as CruxJobSnapshot;
       const deadline = Date.now() + POLL_TIMEOUT_MS;
 
@@ -47,8 +50,16 @@ export function useCruxJob(kind: "current" | "history", pageUrl: string) {
         const next = await fetch(`/api/crux/${kind}?jobId=${encodeURIComponent(job.jobId)}`, {
           signal: controller.signal,
         });
-        if (!next.ok) throw new Error("Could not load the CrUX lookup");
+        if (!next.ok) {
+          throw new Error(await readJsonError(next, "Could not load the CrUX lookup"));
+        }
         job = (await next.json()) as CruxJobSnapshot;
+      }
+
+      if (!cancelled) {
+        setSnapshot(job);
+        const terminal = cruxJobTerminalError(job.slots, { timedOut: Date.now() >= deadline });
+        if (terminal) setError(terminal);
       }
     }
 
