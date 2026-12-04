@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { postReport, runAudit } from "./core.js";
+import { runDelivery } from "./delivery.js";
 import { runStream } from "./stream.js";
 import type { AnalyzeOptions, TraceCommand } from "./trace.js";
 import { version } from "./version.js";
@@ -90,6 +91,48 @@ export function createServer(): McpServer {
     async ({ url, compareUrl }) => {
       try {
         return text(await runStream({ url, compareUrl, format: "md", onProgress: (m) => console.error(m) }));
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
+
+  server.registerTool(
+    "check_delivery",
+    {
+      description:
+        "Check a page for ghost errors: HTTP 2xx responses whose body arrives incomplete (RST_STREAM, early socket close, truncated content-length). Fetches the document and its scripts/styles like a crawler from this machine, so localhost/preview servers work. Returns a markdown report with timings and ready-to-paste engineering tickets. Use when crawlers or clients see truncated HTML/JS while the origin logs 200. Takes a few seconds.",
+      inputSchema: {
+        url: z.string().url().describe("Page URL, e.g. https://example.com or http://localhost:3000"),
+        ua: z
+          .enum(["googlebot", "chrome"])
+          .optional()
+          .describe("User-Agent profile; default googlebot (smartphone Googlebot)"),
+        runs: z
+          .number()
+          .int()
+          .min(1)
+          .max(3)
+          .optional()
+          .describe("Fetch attempts per resource (1–3); default 1"),
+        slowRead: z
+          .boolean()
+          .optional()
+          .describe("Read the body slowly so server write timeouts can fire"),
+      },
+    },
+    async ({ url, ua, runs, slowRead }) => {
+      try {
+        return text(
+          await runDelivery({
+            url,
+            format: "md",
+            ua: ua ?? "googlebot",
+            runs: runs ?? 1,
+            slowRead: Boolean(slowRead),
+            onProgress: (m) => console.error(m),
+          }),
+        );
       } catch (e) {
         return fail(e);
       }

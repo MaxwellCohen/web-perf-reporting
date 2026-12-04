@@ -4,8 +4,9 @@ Agent-ready web performance CLI and MCP server. Requires Node 20+.
 
 - **Audit**: runs Lighthouse on a URL and prints a ranked report (analysis by the Web Perf Report API). Needs Chrome.
 - **Stream**: measures when each chunk of a page's streamed HTML arrives.
+- **Delivery**: checks for ghost errors (2xx responses with incomplete bodies); works for localhost.
 - **Trace**: analyzes a Chrome Performance panel trace locally with the DevTools trace engine.
-- **MCP**: exposes all three to agents over stdio.
+- **MCP**: exposes all of the above to agents over stdio.
 
 ## Audit
 
@@ -30,6 +31,15 @@ npx -y @maxwellcohen/web-perf-report stream http://localhost:3000 http://localho
 ```
 
 Prints TTFB, last byte, and the idle gaps where the server is waiting, plus a shareable `/stream` link. Works for localhost. With a second URL it adds a delta table and a `/stream#r=…&b=…` comparison link. Options: `--format md|json`, `--api <url>`.
+
+## Delivery
+
+```sh
+npx -y @maxwellcohen/web-perf-report delivery http://localhost:3000
+npx -y @maxwellcohen/web-perf-report delivery https://example.com --ua chrome --runs 2 --format json
+```
+
+Fetches the document and its scripts/styles like a crawler and reports incomplete 2xx bodies (ghost errors) with timings and paste-ready tickets. Options: `--ua googlebot|chrome`, `--runs 1|2|3`, `--slow-read`, `--format md|json`.
 
 ## Trace
 
@@ -75,4 +85,5 @@ Notes:
 | `audit_site` | `url`, `device?` | ~30–90 s |
 | `analyze_report` | Lighthouse/PSI report JSON | fast |
 | `measure_stream` | `url`, `compareUrl?` | a few seconds |
+| `check_delivery` | `url`, `ua?`, `runs?`, `slowRead?` | a few seconds |
 | `analyze_trace` | `trace` JSON or a local `file`, optional drill-down `command` | local, fast |

@@ -15,7 +15,7 @@ export function buildLlmsTxt(siteUrl: string): string {
 
    Options: \`--device mobile|desktop|both\`, \`--format md|json\`, \`--file report.json\` (analyze an existing Lighthouse/PSI JSON). Lighthouse runs locally, so localhost and dev/preview servers work. Audit a production build (e.g. \`next build && next start\`), not a dev server.
 
-   MCP: to give your agent \`audit_site\`, \`analyze_report\`, \`measure_stream\` and \`analyze_trace\` tools, add this stdio server config: \`{"command":"npx","args":["-y","@maxwellcohen/web-perf-report","mcp"]}\`
+   MCP: to give your agent \`audit_site\`, \`analyze_report\`, \`measure_stream\`, \`check_delivery\` and \`analyze_trace\` tools, add this stdio server config: \`{"command":"npx","args":["-y","@maxwellcohen/web-perf-report","mcp"]}\`
 
 2. Alternative / manual: run Lighthouse yourself and POST the JSON.
 
@@ -73,7 +73,10 @@ Output (markdown): TTFB, first chunk, last byte, idle waiting (gaps >= 100ms) an
 
 A server log can say 200 while the client (Googlebot, a browser) received a truncated response: HTTP/2 RST_STREAM mid-body, an early socket close, or a proxy read timeout. This fetches the page and its scripts/styles like a crawler (Googlebot smartphone UA by default), compares bytes received with content-length, checks compressed streams and JavaScript parse completeness, and reports DNS/TCP/TLS/TTFB timings plus a ready-to-paste engineering ticket per ghost.
 
-- Public sites only (measured from the server, max 10 assets, runs <= 3; optional \`&ua=chrome\`, \`&slowRead=1\`):
+- localhost / preview (measured on this machine; Node 20+) with the CLI:
+  npx -y @maxwellcohen/web-perf-report delivery http://localhost:3000
+  Options: \`--ua googlebot|chrome\`, \`--runs 1|2|3\`, \`--slow-read\`, \`--format md|json\`. Also the \`check_delivery\` MCP tool.
+- Public sites (measured from the server, max 10 assets, runs <= 3; optional \`&ua=chrome\`, \`&slowRead=1\`):
   curl -s "${siteUrl}/api/agent/delivery?url=https://example.com&format=md"
 
 Measured from one machine, not from Google's renderer: a ghost there may not reproduce elsewhere.

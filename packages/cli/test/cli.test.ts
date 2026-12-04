@@ -18,6 +18,19 @@ describe("cli entry", () => {
     expect(r.stdout).toContain("scan");
   });
 
+  it("routes delivery and validates its options", () => {
+    const help = spawnSync("node", [bin, "delivery", "--help"], { encoding: "utf8" });
+    expect(help.status).toBe(0);
+    expect(help.stdout).toContain("web-perf-report delivery");
+    expect(help.stdout).toMatch(/ghost/i);
+
+    const badUa = spawnSync("node", [bin, "delivery", "http://localhost:3000", "--ua", "safari"], {
+      encoding: "utf8",
+    });
+    expect(badUa.status).toBe(1);
+    expect(badUa.stderr).toContain("--ua must be googlebot or chrome");
+  });
+
   it("rejects bad trace options before parsing the trace", () => {
     const badFormat = spawnSync("node", [bin, "trace", "f.json", "--format", "xml"], { encoding: "utf8" });
     expect(badFormat.status).toBe(1);
