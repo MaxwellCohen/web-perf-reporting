@@ -18,19 +18,30 @@ type CruxJobSnapshot = {
   slots: CruxJobSlot[];
 };
 
+type CruxJobState = {
+  requestKey: string;
+  snapshot: CruxJobSnapshot | null;
+  error: string | null;
+};
+
 const POLL_INTERVAL_MS = 2000;
 const POLL_TIMEOUT_MS = 120_000;
 
 export function useCruxJob(kind: "current" | "history", pageUrl: string) {
-  const [snapshot, setSnapshot] = useState<CruxJobSnapshot | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const requestKey = `${kind}:${pageUrl}`;
+  const [state, setState] = useState<CruxJobState>({
+    requestKey,
+    snapshot: null,
+    error: null,
+  });
+
+  // When the URL/kind changes, expose a cleared view immediately without setState-in-effect.
+  const snapshot = state.requestKey === requestKey ? state.snapshot : null;
+  const error = state.requestKey === requestKey ? state.error : null;
 
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
-    // Clear prior job UI immediately so a failed URL does not stick after a successful retry.
-    setSnapshot(null);
-    setError(null);
 
     async function load() {
       const started = await fetch(`/api/crux/${kind}`, {
@@ -46,7 +57,7 @@ export function useCruxJob(kind: "current" | "history", pageUrl: string) {
       const deadline = Date.now() + POLL_TIMEOUT_MS;
 
       while (!cancelled) {
-        setSnapshot(job);
+        setState({ requestKey, snapshot: job, error: null });
         if (!job.slots.some((slot) => slot.status === "pending") || Date.now() >= deadline) break;
         await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
         if (cancelled) return;
@@ -60,21 +71,28 @@ export function useCruxJob(kind: "current" | "history", pageUrl: string) {
       }
 
       if (!cancelled) {
-        setSnapshot(job);
-        setError(cruxJobTerminalError(job.slots, { timedOut: Date.now() >= deadline }));
+        setState({
+          requestKey,
+          snapshot: job,
+          error: cruxJobTerminalError(job.slots, { timedOut: Date.now() >= deadline }),
+        });
       }
     }
 
     load().catch((err: unknown) => {
       if (cancelled || (err instanceof DOMException && err.name === "AbortError")) return;
-      setError(err instanceof Error ? err.message : "Could not load CrUX data");
+      setState({
+        requestKey,
+        snapshot: null,
+        error: err instanceof Error ? err.message : "Could not load CrUX data",
+      });
     });
 
     return () => {
       cancelled = true;
       controller.abort();
     };
-  }, [kind, pageUrl]);
+  }, [kind, pageUrl, requestKey]);
 
   return { snapshot, error };
 }
