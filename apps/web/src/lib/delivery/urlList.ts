@@ -1,5 +1,6 @@
 import type { DeliveryReport } from "@maxwellcohen/delivery-core";
 import { isGhost } from "@maxwellcohen/delivery-core/render";
+import { updateURl } from "@/lib/utils";
 
 export const MAX_BULK_URLS = 50;
 
@@ -11,7 +12,11 @@ export function parseUrlList(
   const seen = new Set<string>();
   for (const line of text.split(/\r?\n/)) {
     if (line.trim().startsWith("#")) continue;
-    for (const token of line.split(/[\s,]+/)) if (token) seen.add(token);
+    for (const token of line.split(/[\s,]+/)) {
+      if (!token) continue;
+      const normalized = updateURl(token);
+      if (normalized) seen.add(normalized);
+    }
   }
   const all = [...seen];
   return { urls: all.slice(0, max), dropped: Math.max(0, all.length - max) };
