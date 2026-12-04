@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { analyze } from "@/lib/stream-timing/analyze";
 import { decodeMeasurement } from "@/lib/stream-timing/share";
+import { normalizeStreamFormUrl } from "@/lib/stream-timing/streamFormUrl";
 import type { StreamMeasurement } from "@/lib/stream-timing/types";
 import { CompareTable } from "./CompareTable";
 import { StreamResult } from "./StreamResult";
@@ -127,7 +128,9 @@ export default function StreamTimingPage() {
     a && b
       ? Math.max(a.lastByteMs, b.lastByteMs, measurement?.totalMs ?? 0, measurement2?.totalMs ?? 0)
       : undefined;
-  const runCommand = `npx -y @maxwellcohen/web-perf-report stream ${shellQuote(url.trim() || "http://localhost:3000")}${url2.trim() ? ` ${shellQuote(url2.trim())}` : ""}`;
+  const primaryUrl = normalizeStreamFormUrl(url) ?? (url.trim() || "http://localhost:3000");
+  const compareUrl = normalizeStreamFormUrl(url2);
+  const runCommand = `npx -y @maxwellcohen/web-perf-report stream ${shellQuote(primaryUrl)}${compareUrl ? ` ${shellQuote(compareUrl)}` : ""}`;
 
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-6 p-4">
@@ -136,7 +139,20 @@ export default function StreamTimingPage() {
         className="flex flex-col gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          if (url.trim()) void run(url.trim(), url2.trim() || undefined);
+          const target = normalizeStreamFormUrl(url);
+          if (!target) {
+            setError(url.trim() ? "Enter a valid URL" : "Enter a URL to measure");
+            return;
+          }
+          const compareRaw = url2.trim();
+          const compare = compareRaw ? normalizeStreamFormUrl(url2) : undefined;
+          if (compareRaw && !compare) {
+            setError("Enter a valid compare URL");
+            return;
+          }
+          setUrl(target);
+          if (compare) setUrl2(compare);
+          void run(target, compare ?? undefined);
         }}
       >
         <div className="flex gap-2">
