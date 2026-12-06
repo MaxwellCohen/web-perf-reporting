@@ -80,6 +80,8 @@ export function TraceViewer() {
   const [srcDraft, setSrcDraft] = useState<string | null>(null);
   const srcUrl = srcDraft ?? srcFromQuery;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  // Last ?src= we loaded; loadFromUrl rewrites ?src= itself, so the effect must not fetch it again.
+  const loadedSrc = useRef<string | null>(null);
 
   const traceRef = useRef<ParsedTrace | null>(null);
   const [compare, setCompare] = useState<TraceSnapshot | null>(null);
@@ -155,8 +157,11 @@ export function TraceViewer() {
   // Auto-load ?src=…; `load` reports failures through the error state.
   // Scheduled (and cancelled on cleanup) so StrictMode's re-run doesn't fetch twice.
   useEffect(() => {
-    if (!srcFromQuery) return;
-    const timer = setTimeout(() => void load(srcFromQuery).catch(() => {}), 0);
+    if (!srcFromQuery || loadedSrc.current === srcFromQuery) return;
+    const timer = setTimeout(() => {
+      loadedSrc.current = srcFromQuery;
+      void load(srcFromQuery).catch(() => {});
+    }, 0);
     return () => clearTimeout(timer);
   }, [load, srcFromQuery]);
 
@@ -178,6 +183,7 @@ export function TraceViewer() {
       className="hidden"
       aria-hidden
       tabIndex={-1}
+      onClick={(e) => e.stopPropagation()}
       onChange={(e) => void load(e.target.files?.[0])}
     />
   );
@@ -201,7 +207,8 @@ export function TraceViewer() {
     }
     const next = new URL(window.location.href);
     next.searchParams.set("src", trimmed);
-    window.history.replaceState(null, "", `${next.pathname}${next.search}`);
+    window.history.replaceState(null, "", `${next.pathname}${next.search}${next.hash}`);
+    loadedSrc.current = trimmed;
     void load(trimmed).catch(() => {});
   };
 
