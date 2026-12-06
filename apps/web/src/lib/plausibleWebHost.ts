@@ -1,6 +1,6 @@
 /**
  * True for hostnames that look like a site people would measure: a dotted domain,
- * localhost, or an IPv4 literal. Rejects single-label words like "nota" that URL
+ * localhost, or an IP literal. Rejects single-label words like "nota" that URL
  * parsing accepts but are not real websites.
  */
 export function isPlausibleWebHost(hostname: string): boolean {
@@ -8,5 +8,6 @@ export function isPlausibleWebHost(hostname: string): boolean {
   if (!host) return false;
   if (host === "localhost" || host.endsWith(".localhost")) return true;
   if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) return true;
+  if (host.startsWith("[") && host.endsWith("]")) return true; // IPv6 literal
   return host.includes(".");
 }

@@ -6,6 +6,7 @@ describe("isPlausibleWebHost", () => {
     expect(isPlausibleWebHost("example.com")).toBe(true);
     expect(isPlausibleWebHost("localhost")).toBe(true);
     expect(isPlausibleWebHost("127.0.0.1")).toBe(true);
+    expect(isPlausibleWebHost("[::1]")).toBe(true);
   });
 
   it("rejects single-label hosts", () => {
