@@ -38,7 +38,12 @@ const tools: { title: string; description: string; url: Route }[] = [
 ];
 
 export default function Home() {
-  const agentPrompt = `Read ${getSiteUrl()}/llms.txt and use it to speed up this project. Audit a production build, fix one issue at a time on a new branch, and re-measure after each change.`;
+  const site = getSiteUrl();
+  const agentPrompt = `Read ${site}/llms.txt and use it to speed up this project.
+
+Prefer the CLI/MCP tools from \`npx -y @maxwellcohen/web-perf-report mcp\` when available: audit_site, analyze_report, measure_stream, check_delivery, analyze_trace. For public origins you can also curl ${site}/api/agent/crux?url=<site>&format=md for real-user CrUX.
+
+Audit a production build, fix one issue at a time on a new branch, and re-measure after each change.`;
 
   return (
     <div className="container mx-auto px-4 py-12">

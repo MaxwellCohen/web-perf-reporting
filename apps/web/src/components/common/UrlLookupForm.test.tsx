@@ -11,6 +11,7 @@ vi.mock("posthog-js", () => ({
 
 describe("UrlLookupForm", () => {
   it("renders an accessible text URL field that accepts bare domains", () => {
+    window.localStorage.setItem("crux-recent-urls", JSON.stringify(["https://recent.example"]));
     render(<UrlLookupForm />);
 
     const input = screen.getByLabelText("URL");
@@ -20,6 +21,10 @@ describe("UrlLookupForm", () => {
     expect(input).toHaveAttribute("required");
     expect(screen.getByText(/bare domain/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Look up" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "recent.example" })).toHaveAttribute(
+      "href",
+      "?url=https%3A%2F%2Frecent.example",
+    );
   });
 
   it("captures the submitted URL in analytics", async () => {

@@ -16,4 +16,15 @@ describe("isSiteUrl", () => {
     expect(isSiteUrl("")).toBe(false);
     expect(normalizeSiteUrl("nota url")).toBeNull();
   });
+
+  it("rejects single-label hosts that are not real domains", () => {
+    expect(isSiteUrl("nota")).toBe(false);
+    expect(normalizeSiteUrl("nota")).toBeNull();
+    expect(isSiteUrl("https://intranet")).toBe(false);
+  });
+
+  it("still accepts localhost for local audits", () => {
+    expect(isSiteUrl("http://localhost:3000")).toBe(true);
+    expect(normalizeSiteUrl("http://localhost:3000")).toBe("http://localhost:3000/");
+  });
 });
