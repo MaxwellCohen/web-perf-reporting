@@ -24,10 +24,20 @@ test.describe("smoke", () => {
   test("start page accepts a URL and submits it", async ({ page }) => {
     await page.goto("/page-speed");
     await page.waitForLoadState("networkidle");
-    await page.getByLabel("Enter an url:").fill("https://example.com");
-    await page.getByRole("button", { name: "Submit" }).click();
-    // The server-side worker call can't be intercepted from the browser; assert the submit navigated.
-    await page.waitForURL(/url=https/);
+    const submit = page.getByRole("button", { name: "Show Report" });
+    await expect(submit).toBeDisabled();
+    await page.getByLabel("PSI URL, JSON, or file").fill("https://example.com");
+    await expect(submit).toBeEnabled();
+    // Starting a run is a server action that calls the worker server-side, which the browser
+    // can't mock; assert the submit sends that action with the URL.
+    const action = page.waitForRequest(
+      (req) =>
+        req.method() === "POST" &&
+        req.headers()["next-action"] !== undefined &&
+        (req.postData() ?? "").includes("https://example.com"),
+    );
+    await submit.click();
+    await action;
   });
 
   test("dashboard renders a mocked report with the field-vs-lab explainer", async ({ page }) => {

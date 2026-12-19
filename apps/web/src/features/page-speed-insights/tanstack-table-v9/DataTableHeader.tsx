@@ -155,11 +155,13 @@ function FilterPopover<TData extends RowData>({
   }
 
   const filterComponent = map[filterType];
+  const title = header.column.columnDef.header;
+  const columnName = typeof title === "string" && title.trim() ? title : header.column.id;
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" variant={"ghost"} size={"icon"}>
-          <ListFilter />
+        <Button type="button" variant={"ghost"} size={"icon"} aria-label={`Filter ${columnName}`}>
+          <ListFilter aria-hidden="true" />
         </Button>
       </PopoverTrigger>
       <PopoverContent>
