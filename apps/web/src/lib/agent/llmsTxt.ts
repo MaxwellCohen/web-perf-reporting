@@ -64,7 +64,7 @@ Field data from CrUX for a public origin or URL (no API key):
 
 ## Streaming timing (when does the HTML actually finish?)
 
-Streaming frameworks (Next.js, etc.) send the shell fast, then stream Suspense content as slow data resolves, so total document time can be dominated by one late chunk. This records when each chunk of the HTML arrives and reports the idle "waiting" gaps.
+Streaming frameworks (Next.js, SolidStart, Preact, SvelteKit, React Router, Marko, Hono, Remix, etc.) send the shell fast, then stream boundary content as slow data resolves, so total document time can be dominated by one late chunk. This records when each chunk of the HTML arrives and reports the idle "waiting" gaps.
 
 - localhost / dev / preview (measured on this machine; Node 20+; use a production build) with the CLI:
   npx -y @maxwellcohen/web-perf-report stream http://localhost:3000
@@ -76,7 +76,7 @@ Streaming frameworks (Next.js, etc.) send the shell fast, then stream Suspense c
   Compare: add \`&compare=https://other.example\`.
 - No Node CLI available: \`curl -s ${siteUrl}/measure-stream.mjs | node - http://localhost:3000\` (single URL). The script only fetches the given URL and POSTs the chunk timings to this site; read it first if you prefer (curl the URL without the pipe).
 
-Output (markdown): TTFB, first chunk, last byte, idle waiting (gaps >= 100ms) and its share of the body span, each gap with the chunk that arrived after it (Suspense completions show as \`$RC(\` scripts or \`<div hidden id="S:\` segments, marked "Suspense" on the page), and a shareable link to ${siteUrl}/stream. With two URLs you also get a delta table (B − A; negative is better) and a one-line verdict. A long gap means a server-side await inside a Suspense boundary: find that boundary's data fetch and speed up or cache it.
+Output (markdown): TTFB, first chunk, last byte, idle waiting (gaps >= 100ms) and its share of the body span, each gap with the chunk that arrived after it (late completions show as framework swap scripts such as React \`$RC(\`, Solid \`$df(\`, Preact \`$PRS(\` / \`<template for=\`, SvelteKit \`__sveltekit_*.resolve(\`, React Router \`streamController.enqueue(\`, Marko \`<t hidden M_=\`, Hono \`<template data-hono-target=\`, or Remix 3 \`<!--rmx:template-end-->\`, marked "Streamed" on the page), and a shareable link to ${siteUrl}/stream. With two URLs you also get a delta table (B − A; negative is better) and a one-line verdict. A long gap means a server-side await inside a streaming boundary: find that boundary's data fetch and speed up or cache it.
 
 ## Delivery check (ghost errors: 200 OK but an incomplete body)
 

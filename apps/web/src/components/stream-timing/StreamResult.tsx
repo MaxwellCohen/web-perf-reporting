@@ -75,7 +75,7 @@ export function StreamResult({
                   <td className="break-all">
                     {c.late && (
                       <span className="mr-2 rounded bg-orange-600/20 px-1.5 py-0.5 text-xs text-orange-500">
-                        Suspense
+                        {c.framework ? `Streamed · ${c.framework}` : "Streamed"}
                       </span>
                     )}
                     {c.preview && <code className="text-xs">{c.preview}</code>}
