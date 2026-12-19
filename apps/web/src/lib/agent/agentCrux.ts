@@ -1,10 +1,10 @@
 import type { CruxDate, CruxReport } from "@/lib/schema";
 
-export type CruxScope = "url" | "origin";
-export type CruxFormFactor = "phone" | "desktop" | "tablet" | "all";
+type CruxScope = "url" | "origin";
+type CruxFormFactor = "phone" | "desktop" | "tablet" | "all";
 export type CruxRating = "good" | "needs-improvement" | "poor";
 export type CruxMetricKey = "lcp" | "inp" | "cls" | "fcp" | "ttfb" | "rtt";
-export type CruxSubpartKey = "ttfb" | "loadDelay" | "loadDuration" | "renderDelay";
+type CruxSubpartKey = "ttfb" | "loadDelay" | "loadDuration" | "renderDelay";
 
 /** One slot of a worker CrUX job (`CruxSlotResult` in apps/api/src/crux/jobs.ts). */
 export type CruxSlotInput = {
@@ -17,7 +17,7 @@ export type CruxSlotInput = {
   error?: string;
 };
 
-export type CruxMetricValue = {
+type CruxMetricValue = {
   /** ms, except CLS (unitless) */
   p75: number;
   /** null for RTT, which has no thresholds */
@@ -26,7 +26,7 @@ export type CruxMetricValue = {
   goodShare: number | null;
 };
 
-export type CruxRow = {
+type CruxRow = {
   scope: CruxScope;
   formFactor: CruxFormFactor;
   /** Collection period, YYYY-MM-DD */
@@ -41,9 +41,9 @@ export type CruxRow = {
   lcpImageShare: number | null;
 };
 
-export type CruxTrendPoint = { date: string; p75: number; rating: CruxRating | null };
+type CruxTrendPoint = { date: string; p75: number; rating: CruxRating | null };
 
-export type CruxTrendComparison = CruxTrendPoint & {
+type CruxTrendComparison = CruxTrendPoint & {
   /** Weeks between this period and the latest one */
   weeks: number;
   /** Percent change from this period to the latest; null when this period's p75 is 0 */
@@ -52,7 +52,7 @@ export type CruxTrendComparison = CruxTrendPoint & {
   direction: "regressed" | "improved" | "stable";
 };
 
-export type CruxTrendRow = {
+type CruxTrendRow = {
   scope: CruxScope;
   formFactor: CruxFormFactor;
   metric: Exclude<CruxMetricKey, "rtt">;
@@ -63,7 +63,7 @@ export type CruxTrendRow = {
   oldest: CruxTrendComparison | null;
 };
 
-export type CruxUnavailable = {
+type CruxUnavailable = {
   kind: "current" | "history";
   slot: string;
   status: "pending" | "failed";

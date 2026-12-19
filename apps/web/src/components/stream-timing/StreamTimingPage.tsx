@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { analyze } from "@/lib/stream-timing/analyze";
-import { decodeMeasurement } from "@/lib/stream-timing/share";
+import { normalizeStreamFormUrl } from "@/lib/stream-timing/streamFormUrl";
+import { readStreamHash, streamPrefillUrl } from "@/lib/stream-timing/streamHash";
 import type { StreamMeasurement } from "@/lib/stream-timing/types";
 import { CompareTable } from "./CompareTable";
 import { StreamResult } from "./StreamResult";
@@ -11,27 +12,55 @@ function shellQuote(value: string): string {
   return /^[\w@%+=:,./-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
-function readHash(): { a: StreamMeasurement; b: StreamMeasurement | null } | null {
-  const m = /^#r=([^&]+)(?:&b=(.+))?$/.exec(window.location.hash);
-  const a = m ? decodeMeasurement(m[1]) : null;
-  if (!m || !a) return null;
-  return { a, b: m[2] ? decodeMeasurement(m[2]) : null };
-}
+const subscribeHash = (onStoreChange: () => void) => {
+  window.addEventListener("hashchange", onStoreChange);
+  window.addEventListener("popstate", onStoreChange);
+  return () => {
+    window.removeEventListener("hashchange", onStoreChange);
+    window.removeEventListener("popstate", onStoreChange);
+  };
+};
+
+// "\n" cannot appear in a serialized hash or search, so it is a safe separator.
+const getHashSnapshot = () => `${window.location.hash}\n${window.location.search}`;
+const getServerHashSnapshot = () => "\n";
 
 export default function StreamTimingPage() {
-  const [measurement, setMeasurement] = useState<StreamMeasurement | null>(null);
-  const [measurement2, setMeasurement2] = useState<StreamMeasurement | null>(null);
-  const [url, setUrl] = useState("");
-  const [url2, setUrl2] = useState("");
+  // Read location via the store so hydration uses the server snapshot (no mismatch).
+  // pushState does not emit popstate/hashchange; bumping state re-renders, which re-reads the snapshot.
+  const locationKey = useSyncExternalStore(subscribeHash, getHashSnapshot, getServerHashSnapshot);
+  const [, setHistoryEpoch] = useState(0);
+  const bumpHistory = () => setHistoryEpoch((n) => n + 1);
+  const splitAt = locationKey.indexOf("\n");
+  const hash = locationKey.slice(0, splitAt);
+  const search = locationKey.slice(splitAt + 1);
+  const fromHash = useMemo(() => readStreamHash(hash), [hash]);
+  const prefillUrl = streamPrefillUrl(search, hash);
+
+  const [urlDraft, setUrlDraft] = useState<string | null>(null);
+  const [url2Draft, setUrl2Draft] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [origin, setOrigin] = useState("");
   const [cmdCopied, setCmdCopied] = useState(false);
-  const [fromLink, setFromLink] = useState(false);
+  const [runResult, setRunResult] = useState<{
+    hash: string;
+    measurement: StreamMeasurement;
+    measurement2: StreamMeasurement | null;
+  } | null>(null);
 
   const inflight = useRef<AbortController | null>(null);
   const pushed = useRef(false);
+  const prevHash = useRef(hash);
+
+  // A live run only applies while its own share hash is showing, so a fresh measure is not
+  // labeled "from a link" and navigating to another share link shows that link's data.
+  const live = runResult && runResult.hash === hash ? runResult : null;
+  const measurement = live?.measurement ?? fromHash?.a ?? null;
+  const measurement2 = live ? live.measurement2 : (fromHash?.b ?? null);
+  const fromLink = Boolean(fromHash) && !live;
+  const url = urlDraft ?? measurement?.url ?? prefillUrl;
+  const url2 = url2Draft ?? measurement2?.url ?? "";
 
   const goBack = () => {
     if (pushed.current) {
@@ -40,8 +69,9 @@ export default function StreamTimingPage() {
       return;
     }
     window.history.pushState(null, "", window.location.pathname);
-    setMeasurement(null);
-    setMeasurement2(null);
+    bumpHistory();
+    setUrlDraft(null);
+    setUrl2Draft(null);
     setError("");
   };
 
@@ -71,15 +101,19 @@ export default function StreamTimingPage() {
       if (!res.ok || !first || !body.shareUrl) {
         throw new Error(body.error ?? `Measurement failed (HTTP ${res.status})`);
       }
-      setMeasurement(first);
-      setMeasurement2(body.b?.measurement ?? null);
-      setFromLink(false);
-      setUrl(first.url);
-      setUrl2(body.b?.measurement.url ?? "");
-      setCopied(false);
       // push (not replace) so the browser Back button returns to the previous view
       window.history.pushState(null, "", body.shareUrl.replace(/^https?:\/\/[^/]+/, ""));
       pushed.current = true;
+      prevHash.current = window.location.hash;
+      setRunResult({
+        hash: window.location.hash,
+        measurement: first,
+        measurement2: body.b?.measurement ?? null,
+      });
+      setUrlDraft(first.url);
+      setUrl2Draft(body.b?.measurement.url ?? "");
+      setCopied(false);
+      bumpHistory();
     } catch (e) {
       if (controller.signal.aborted) return;
       setError(e instanceof Error ? e.message : "Measurement failed");
@@ -91,35 +125,14 @@ export default function StreamTimingPage() {
     }
   }, []);
 
+  // Hash navigation (back/forward, pasted link) supersedes a run in flight. Abort only:
+  // run()'s finally still owns inflight/loading cleanup. Leaving our pushed entry resets Back.
   useEffect(() => {
-    const syncFromHash = () => {
-      const fromHash = readHash();
-      // Navigating by hash supersedes any run still in flight.
-      inflight.current?.abort();
-      inflight.current = null;
-      setLoading(false);
-      setError("");
-      if (!fromHash) {
-        // Hash cleared or invalid (back/forward, manual edit): don't leave stale data under a different URL.
-        setMeasurement(null);
-        setMeasurement2(null);
-        return;
-      }
-      setMeasurement(fromHash.a);
-      setMeasurement2(fromHash.b);
-      setFromLink(true);
-      setUrl(fromHash.a.url);
-      setUrl2(fromHash.b?.url ?? "");
-      setCopied(false);
-    };
-    setOrigin(window.location.origin);
-    syncFromHash();
-    // A ?url= link only prefills the input; measuring needs an explicit click so links can't trigger fetches.
-    const q = new URLSearchParams(window.location.search).get("url");
-    if (q && !readHash()) setUrl(q);
-    window.addEventListener("hashchange", syncFromHash);
-    return () => window.removeEventListener("hashchange", syncFromHash);
-  }, []);
+    if (prevHash.current === hash) return;
+    prevHash.current = hash;
+    inflight.current?.abort();
+    pushed.current = false;
+  }, [hash]);
 
   const a = measurement ? analyze(measurement) : null;
   const b = measurement2 ? analyze(measurement2) : null;
@@ -127,7 +140,9 @@ export default function StreamTimingPage() {
     a && b
       ? Math.max(a.lastByteMs, b.lastByteMs, measurement?.totalMs ?? 0, measurement2?.totalMs ?? 0)
       : undefined;
-  const runCommand = `npx -y @maxwellcohen/web-perf-report stream ${shellQuote(url.trim() || "http://localhost:3000")}${url2.trim() ? ` ${shellQuote(url2.trim())}` : ""}`;
+  const primaryUrl = normalizeStreamFormUrl(url) ?? (url.trim() || "http://localhost:3000");
+  const compareUrl = normalizeStreamFormUrl(url2);
+  const runCommand = `npx -y @maxwellcohen/web-perf-report stream ${shellQuote(primaryUrl)}${compareUrl ? ` ${shellQuote(compareUrl)}` : ""}`;
 
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-6 p-4">
@@ -142,36 +157,61 @@ export default function StreamTimingPage() {
         className="flex flex-col gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          if (url.trim()) void run(url.trim(), url2.trim() || undefined);
+          const target = normalizeStreamFormUrl(url);
+          if (!target) {
+            setError(url.trim() ? "Enter a valid URL" : "Enter a URL to measure");
+            return;
+          }
+          const compareRaw = url2.trim();
+          const compare = compareRaw ? normalizeStreamFormUrl(url2) : undefined;
+          if (compareRaw && !compare) {
+            setError("Enter a valid compare URL");
+            return;
+          }
+          setUrlDraft(target);
+          if (compare) setUrl2Draft(compare);
+          void run(target, compare ?? undefined);
         }}
       >
-        <div className="flex gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <input
-            className="flex-1 rounded-md border bg-background px-3 py-2 text-sm"
+            className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm"
             placeholder="https://example.com"
             aria-label="URL to measure"
+            inputMode="url"
+            autoComplete="url"
             value={url}
             onChange={(e) => {
-              setUrl(e.target.value);
+              setUrlDraft(e.target.value);
               setCmdCopied(false);
             }}
           />
-          <button className="rounded-md border px-4 py-2 text-sm font-medium" disabled={loading}>
+          <button
+            type="submit"
+            className="rounded-md border px-4 py-2 text-sm font-medium"
+            disabled={loading}
+          >
             {loading ? "Measuring…" : url2.trim() ? "Compare" : "Measure"}
           </button>
         </div>
         <input
-          className="rounded-md border bg-background px-3 py-2 text-sm"
+          className="min-w-0 rounded-md border bg-background px-3 py-2 text-sm"
           placeholder="Compare with another URL (optional)"
           aria-label="URL to compare against"
+          inputMode="url"
+          autoComplete="url"
           value={url2}
           onChange={(e) => {
-            setUrl2(e.target.value);
+            setUrl2Draft(e.target.value);
             setCmdCopied(false);
           }}
         />
       </form>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error ? (
+        <p className="text-destructive text-sm" role="alert">
+          {error}
+        </p>
+      ) : null}
       <div className="flex flex-col gap-1">
         <p className="text-xs text-muted-foreground">
           Or run it from your terminal with the CLI (needed for localhost). The URL(s) above are
@@ -204,7 +244,7 @@ export default function StreamTimingPage() {
             </p>
           )}
           <div className="flex items-center justify-between gap-2">
-            <button className="rounded-md border px-3 py-1 text-xs" onClick={goBack}>
+            <button type="button" className="rounded-md border px-3 py-1 text-xs" onClick={goBack}>
               ← Back
             </button>
             <p className="truncate text-sm text-muted-foreground">
@@ -212,6 +252,7 @@ export default function StreamTimingPage() {
               {fromLink ? "" : ` · measured from ${measurement.measuredFrom}`}
             </p>
             <button
+              type="button"
               className="rounded-md border px-3 py-1 text-xs"
               onClick={() => {
                 void navigator.clipboard

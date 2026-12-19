@@ -23,15 +23,18 @@ const softNavMetricNames = [
 export function CurrentPerformanceDashboard({
   reportMap,
   pendingKeys = [],
+  failedByKey = {},
 }: {
   reportMap: CruxReportMap;
   pendingKeys?: readonly string[];
+  failedByKey?: Readonly<Record<string, string>>;
 }) {
   const [ChartType, setChartType] = useState("bar");
   const [reportScope, setReportScope] = useState<Scope>("origin");
   const [deviceType, setDeviceType] = useState<DeviceType>("All");
   const slotKey = `${reportScope}${deviceType}` as keyof CruxReportMap;
   const slotPending = pendingKeys.includes(slotKey);
+  const slotFailed = failedByKey[slotKey];
   const report = reportMap[slotKey];
   const data = formatCruxReport(report);
 
@@ -70,6 +73,10 @@ export function CurrentPerformanceDashboard({
       </PerformanceOptions>
       {slotPending ? (
         <LoadingMessage variant="crux" />
+      ) : slotFailed ? (
+        <p className="text-destructive mt-4 text-center" role="status">
+          {slotFailed}
+        </p>
       ) : (
         <div className="mt-2 grid gap-1 grid-cols-2 md:grid-cols-3 lg:grid-cols-6 print:grid-cols-3">
           <CurrentPerformanceCard
@@ -98,7 +105,7 @@ export function CurrentPerformanceDashboard({
           />
         </div>
       )}
-      {!slotPending && hasSoftNavMetrics ? (
+      {!slotPending && !slotFailed && hasSoftNavMetrics ? (
         <>
           <h3 className="mt-4 text-md">
             Core Web Vitals including soft navigations (experimental)
@@ -125,11 +132,15 @@ export function CurrentPerformanceDashboard({
           </div>
         </>
       ) : null}
-      {navigation_types ? <PercentTable title="Navigation Types" data={navigation_types} /> : null}
-      {!slotPending ? (
+      {!slotFailed && navigation_types ? (
+        <PercentTable title="Navigation Types" data={navigation_types} />
+      ) : null}
+      {!slotPending && !slotFailed ? (
         <LcpSubpartsTable className="mt-1" metrics={report?.record?.metrics} />
       ) : null}
-      {!slotPending ? <AdMetricsTable className="mt-1" metrics={report?.record?.metrics} /> : null}
+      {!slotPending && !slotFailed ? (
+        <AdMetricsTable className="mt-1" metrics={report?.record?.metrics} />
+      ) : null}
     </CurrentPerformanceChartContext.Provider>
   );
 }

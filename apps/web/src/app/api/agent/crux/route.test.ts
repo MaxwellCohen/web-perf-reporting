@@ -189,6 +189,15 @@ describe("/api/agent/crux", () => {
     expect(calls).toHaveLength(2);
   });
 
+  it("accepts the older kind=current parameter as trend=0", async () => {
+    const calls = stubWorker([currentJob()]);
+    const res = await GET(
+      new Request("http://x/api/agent/crux?url=https://example.com/pricing&kind=current"),
+    );
+    expect((await res.json()).trend).toBeNull();
+    expect(calls.map((c) => c.url)).toEqual([`${WORKER}/crux/current`]);
+  });
+
   it("polls the job until no slot is pending", async () => {
     vi.useFakeTimers();
     const calls = stubWorker([

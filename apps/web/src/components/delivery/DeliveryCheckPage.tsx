@@ -61,20 +61,30 @@ export default function DeliveryCheckPage() {
     inflight.current?.abort();
     const controller = new AbortController();
     inflight.current = controller;
-    const { urls, dropped } = parseUrlList(input);
+    const { urls, dropped, invalid } = parseUrlList(input);
     const params = (url: string) => {
       const p: Record<string, string> = { url, ua, runs, format: "json" };
       if (slowRead) p.slowRead = "1";
       return p;
     };
     setLoading(true);
-    setError(
+    const notices = [
       dropped ? `Only the first ${MAX_BULK_URLS} URLs are checked; ${dropped} skipped.` : "",
-    );
+      invalid ? `${invalid} token${invalid === 1 ? "" : "s"} looked invalid and ${invalid === 1 ? "was" : "were"} skipped.` : "",
+    ].filter(Boolean);
+    setError(notices.join(" "));
     setReport(null);
     setRows([]);
     setSelected(-1);
     try {
+      if (!urls.length) {
+        setError(
+          notices.length
+            ? notices.join(" ")
+            : "Enter at least one http(s) URL (bare domains like example.com are fine).",
+        );
+        return;
+      }
       if (urls.length === 1) {
         setReport(await checkOne(params(urls[0]), controller.signal, () => {}));
         return;
@@ -152,12 +162,12 @@ export default function DeliveryCheckPage() {
           if (input.trim()) void run();
         }}
       >
-        <div className="flex items-start gap-2">
+        <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-start">
           <textarea
-            className="min-h-64 flex-1 resize-y rounded-md border bg-background px-3 py-2 font-mono text-sm"
+            className="min-h-40 min-w-0 flex-1 resize-y rounded-md border bg-background px-3 py-2 font-mono text-sm sm:min-h-64"
             placeholder={"https://example.com\nhttps://example.com/category"}
             aria-label="URLs to check, one per line"
-            rows={Math.min(20, Math.max(10, input.split("\n").length))}
+            rows={Math.min(20, Math.max(8, input.split("\n").length))}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
@@ -174,17 +184,22 @@ export default function DeliveryCheckPage() {
               Stop
             </button>
           ) : (
-            <button className="rounded-md border px-4 py-2 text-sm font-medium" disabled={loading}>
+            <button
+              type="submit"
+              className="rounded-md border px-4 py-2 text-sm font-medium"
+              disabled={loading}
+            >
               {loading ? "Checking…" : "Check"}
             </button>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-4 text-sm">
           <label className="flex items-center gap-2">
-            User agent
+            <span id="delivery-ua-label">User agent</span>
             <select
               className="rounded-md border bg-background px-2 py-1"
               value={ua}
+              aria-labelledby="delivery-ua-label"
               onChange={(e) => setUa(e.target.value)}
             >
               <option value="googlebot">Googlebot smartphone</option>
@@ -192,10 +207,11 @@ export default function DeliveryCheckPage() {
             </select>
           </label>
           <label className="flex items-center gap-2">
-            Runs
+            <span id="delivery-runs-label">Runs</span>
             <select
               className="rounded-md border bg-background px-2 py-1"
               value={runs}
+              aria-labelledby="delivery-runs-label"
               onChange={(e) => setRuns(e.target.value)}
             >
               {[1, 2, 3].map((n) => (
@@ -213,7 +229,11 @@ export default function DeliveryCheckPage() {
           </label>
         </div>
       </form>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error ? (
+        <p className="text-destructive text-sm" role="alert">
+          {error}
+        </p>
+      ) : null}
       {rows.length > 0 && (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-4 text-sm">

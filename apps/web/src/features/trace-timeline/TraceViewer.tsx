@@ -39,6 +39,13 @@ const subscribeNever = () => () => {};
 const getOrigin = () => window.location.origin;
 const getServerOrigin = () => "";
 
+const subscribeSearch = (onStoreChange: () => void) => {
+  window.addEventListener("popstate", onStoreChange);
+  return () => window.removeEventListener("popstate", onStoreChange);
+};
+const getSrcParam = () => new URLSearchParams(window.location.search).get("src") ?? "";
+const getServerSrcParam = () => "";
+
 /** Escape characters that could close the <script> tag or break JS parsers. */
 function safeJsonForScript(json: string): string {
   return json.replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
@@ -69,6 +76,12 @@ export function TraceViewer() {
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [progress, setProgress] = useState(0);
+  const srcFromQuery = useSyncExternalStore(subscribeSearch, getSrcParam, getServerSrcParam);
+  const [srcDraft, setSrcDraft] = useState<string | null>(null);
+  const srcUrl = srcDraft ?? srcFromQuery;
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  // Last ?src= we loaded; loadFromUrl rewrites ?src= itself, so the effect must not fetch it again.
+  const loadedSrc = useRef<string | null>(null);
 
   const traceRef = useRef<ParsedTrace | null>(null);
   const [compare, setCompare] = useState<TraceSnapshot | null>(null);
@@ -141,14 +154,16 @@ export function TraceViewer() {
     };
   }, [load]);
 
-  // Auto-load ?src=… on mount; `load` reports failures through the error state.
+  // Auto-load ?src=…; `load` reports failures through the error state.
   // Scheduled (and cancelled on cleanup) so StrictMode's re-run doesn't fetch twice.
   useEffect(() => {
-    const src = new URLSearchParams(window.location.search).get("src");
-    if (!src) return;
-    const timer = setTimeout(() => void load(src).catch(() => {}), 0);
+    if (!srcFromQuery || loadedSrc.current === srcFromQuery) return;
+    const timer = setTimeout(() => {
+      loadedSrc.current = srcFromQuery;
+      void load(srcFromQuery).catch(() => {});
+    }, 0);
     return () => clearTimeout(timer);
-  }, [load]);
+  }, [load, srcFromQuery]);
 
   const analysis = useMemo(() => (trace ? analyzeLoad(trace) : null), [trace]);
   const insights = useMemo(() => (trace && analysis ? buildInsights(trace, analysis) : null), [trace, analysis]);
@@ -159,10 +174,43 @@ export function TraceViewer() {
   );
   const fixPrompt = useMemo(() => (analysis ? buildFixPrompt(analysis, insights ?? undefined) : ""), [analysis, insights]);
 
+  const openFilePicker = () => fileInputRef.current?.click();
   const fileInput = (
-    <input type="file" accept=".json,.gz" className="hidden" onChange={(e) => void load(e.target.files?.[0])} />
+    <input
+      ref={fileInputRef}
+      type="file"
+      accept=".json,.gz,application/json"
+      className="hidden"
+      aria-hidden
+      tabIndex={-1}
+      onClick={(e) => e.stopPropagation()}
+      onChange={(e) => void load(e.target.files?.[0])}
+    />
   );
   const parsing = busy ? `Parsing… ${Math.round(progress * 100)}%` : null;
+
+  const loadFromUrl = (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      setError("Enter a URL to a .json or .json.gz trace the browser can fetch (CORS required).");
+      return;
+    }
+    try {
+      const url = new URL(trimmed);
+      if (url.protocol !== "http:" && url.protocol !== "https:") {
+        setError("Trace URL must use http or https");
+        return;
+      }
+    } catch {
+      setError("Enter a valid http(s) URL to a trace file");
+      return;
+    }
+    const next = new URL(window.location.href);
+    next.searchParams.set("src", trimmed);
+    window.history.replaceState(null, "", `${next.pathname}${next.search}${next.hash}`);
+    loadedSrc.current = trimmed;
+    void load(trimmed).catch(() => {});
+  };
 
   return (
     <main
@@ -201,26 +249,76 @@ export function TraceViewer() {
             </p>
             <AgentPrompt />
           </section>
-          <label
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label="Drop a trace file here, or press Enter to choose a file"
             className={cn(
-              "mx-auto mb-4 flex max-w-3xl cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed bg-muted/30 p-10 text-center transition-colors hover:border-primary hover:bg-muted/50",
+              "mx-auto mb-4 flex max-w-3xl cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed bg-muted/30 p-10 text-center transition-colors hover:border-primary hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               dragging && "border-primary bg-muted/50",
             )}
             onDragEnter={() => setDragging(true)}
-            onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+            }}
+            onClick={openFilePicker}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                openFilePicker();
+              }
+            }}
           >
             <UploadCloud className="size-8 text-muted-foreground" aria-hidden />
-            <span className="text-lg font-semibold">
-              {parsing ?? "Drop a trace file here"}
+            <span className="text-lg font-semibold">{parsing ?? "Drop a trace file here"}</span>
+            <span className="text-sm text-muted-foreground">
+              .json or .json.gz from Chrome DevTools · stays in your browser
             </span>
-            <span className="text-sm text-muted-foreground">.json or .json.gz from Chrome DevTools · stays in your browser</span>
-            {!busy && <span className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-2")}>Choose file</span>}
+            {!busy && (
+              <span className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-2")}>
+                Choose file
+              </span>
+            )}
             {fileInput}
-          </label>
+          </div>
+          <form
+            className="mx-auto mb-4 flex max-w-3xl flex-col gap-2 sm:flex-row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              loadFromUrl(srcUrl);
+            }}
+          >
+            <input
+              className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 text-sm"
+              placeholder="Or load from a URL (CORS-enabled .json / .json.gz)"
+              aria-label="Trace file URL"
+              inputMode="url"
+              autoComplete="url"
+              value={srcUrl}
+              onChange={(e) => setSrcDraft(e.target.value)}
+              disabled={busy}
+            />
+            <button
+              type="submit"
+              className={cn(buttonVariants({ variant: "outline" }), "sm:w-auto")}
+              disabled={busy}
+            >
+              Load URL
+            </button>
+          </form>
+          {!busy && !error && !shared ? (
+            <p className="text-muted-foreground mx-auto mb-4 max-w-3xl text-center text-sm">
+              No trace loaded yet. Drop a DevTools export, choose a file, or paste a fetchable URL.
+            </p>
+          ) : null}
         </>
       )}
       {!trace && shared && <SharedSummary snapshot={shared} />}
-      {error && <p role="alert" className="mb-4 text-sm text-red-600">{error}</p>}
+      {error ? (
+        <p role="alert" className="text-destructive mb-4 text-center text-sm">
+          {error}
+        </p>
+      ) : null}
       {trace && (
         <>
           <script type="application/json" id="trace-summary" dangerouslySetInnerHTML={{ __html: safeJsonForScript(summaryJson) }} />

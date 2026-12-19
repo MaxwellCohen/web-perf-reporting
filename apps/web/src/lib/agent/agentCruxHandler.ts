@@ -10,7 +10,8 @@ const BUDGET_MS = 12_000;
 const POLL_MS = 1_000;
 
 type CruxKind = "current" | "history";
-type AgentCruxInput = { url?: unknown; trend?: unknown };
+/** `kind` is the older API shape: `kind=current` means no trend, `kind=history` means trend. */
+type AgentCruxInput = { url?: unknown; trend?: unknown; kind?: unknown };
 
 class CruxBackendError extends Error {
   constructor(
@@ -130,7 +131,7 @@ async function handleAgentCrux(request: Request, input: AgentCruxInput): Promise
   if ("reason" in slot) return fail(md, 429, slot.reason);
 
   const deadline = Date.now() + BUDGET_MS;
-  const wantTrend = !isOff(input.trend);
+  const wantTrend = !isOff(input.trend ?? (input.kind === "current" ? false : undefined));
   const [current, history] = await Promise.allSettled([
     runJob("current", checked.url, deadline),
     wantTrend ? runJob("history", checked.url, deadline) : Promise.resolve(null),
@@ -165,6 +166,7 @@ export function handleAgentCruxGet(request: Request): Promise<Response> {
   return handleAgentCrux(request, {
     url: p.get("url") ?? undefined,
     trend: p.get("trend") ?? undefined,
+    kind: p.get("kind") ?? undefined,
   });
 }
 

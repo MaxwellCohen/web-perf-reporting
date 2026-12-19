@@ -1,4 +1,5 @@
 import { CruxDate, CruxHistoryItem, CruxReport } from "@/lib/schema";
+import { isPlausibleWebHost } from "@/lib/plausibleWebHost";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -99,7 +100,8 @@ export function updateURl(url?: string) {
 
   try {
     // Throws on invalid input (e.g. spaces in the host); keep the user's original form otherwise.
-    new URL(normalized);
+    const parsed = new URL(normalized);
+    if (!isPlausibleWebHost(parsed.hostname)) return "";
     return normalized;
   } catch {
     return "";

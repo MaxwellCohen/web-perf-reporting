@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -101,8 +101,12 @@ describe("pageSpeedInsightsDashboard", () => {
     window.localStorage.clear();
   });
 
-  function selectTab(name: string | RegExp) {
-    fireEvent.mouseDown(screen.getByRole("tab", { name }));
+  async function selectTab(name: string | RegExp) {
+    const tab = screen.getByRole("tab", { name });
+    // Radix tabs activate on pointerdown; click as well so selection sticks under parallel load.
+    fireEvent.mouseDown(tab);
+    fireEvent.click(tab);
+    await waitFor(() => expect(tab).toHaveAttribute("aria-selected", "true"));
   }
 
   it("opens on the overview tab", async () => {
@@ -116,21 +120,21 @@ describe("pageSpeedInsightsDashboard", () => {
   it("shows grouped sections when switching dashboard tabs", async () => {
     render(<PageSpeedInsightsDashboard data={[]} labels={[]} />);
 
-    selectTab("Timeline");
+    await selectTab("Timeline");
     expect(await screen.findByText("Page load timeline")).toBeInTheDocument();
 
-    selectTab("Loading");
+    await selectTab("Loading");
     expect(await screen.findByText("Loading story")).toBeInTheDocument();
 
-    selectTab("Resources");
+    await selectTab("Resources");
     expect(await screen.findByText("Resources story")).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Network" })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "JavaScript" })).not.toBeInTheDocument();
 
-    selectTab("Recommendations");
+    await selectTab("Recommendations");
     expect(await screen.findByText("Recommendations story")).toBeInTheDocument();
 
-    selectTab("Audits");
+    await selectTab("Audits");
     expect(await screen.findByText("Category row: row-1")).toBeInTheDocument();
   });
 
@@ -163,7 +167,7 @@ describe("pageSpeedInsightsDashboard", () => {
 
   it("writes the selected tab into the URL", async () => {
     render(<PageSpeedInsightsDashboard data={[]} labels={[]} />);
-    selectTab("Resources");
+    await selectTab("Resources");
 
     expect(new URLSearchParams(window.location.search).get("tab")).toBe("resources");
     expect(await screen.findByText("Resources story")).toBeInTheDocument();
@@ -179,7 +183,7 @@ describe("pageSpeedInsightsDashboard", () => {
   it("calls resetColumnFilters when Reset filters is clicked", async () => {
     dashboardState.items = [{ label: "test", item: {} }];
     render(<PageSpeedInsightsDashboard data={[]} labels={[]} />);
-    selectTab("Audits");
+    await selectTab("Audits");
 
     fireEvent.click(await screen.findByRole("button", { name: /reset filters/i }));
 

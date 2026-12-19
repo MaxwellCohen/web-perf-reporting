@@ -5,12 +5,17 @@ vi.mock("@/components/latest-crux/PerformanceDashboard", () => ({
   CurrentPerformanceDashboard: ({
     reportMap,
     pendingKeys = [],
+    failedByKey = {},
   }: {
     reportMap: Record<string, unknown>;
     pendingKeys?: string[];
+    failedByKey?: Record<string, string>;
   }) => (
     <div data-testid="dashboard">
       Dashboard with {Object.keys(reportMap).length} reports and {pendingKeys.length} pending
+      {Object.keys(failedByKey).length
+        ? ` and ${Object.keys(failedByKey).length} failed`
+        : ""}
     </div>
   ),
 }));
@@ -72,6 +77,27 @@ describe("CurrentPerformanceSection", () => {
 
     await waitFor(() => {
       expect(container.textContent).toContain("1 pending");
+    });
+  });
+
+  it("surfaces a partial-failure banner when some slots fail", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ...readyJob,
+        slots: readyJob.slots.map((slot) =>
+          slot.key === "urlPHONE"
+            ? { ...slot, status: "failed", report: null, error: "no phone data" }
+            : slot,
+        ),
+      }),
+    } as Response);
+
+    const { container } = render(<CurrentPerformanceSection url="https://example.com" />);
+
+    await waitFor(() => {
+      expect(container.textContent).toContain("Some scopes could not be loaded: URL · Phone.");
+      expect(container.textContent).toContain("1 failed");
     });
   });
 });

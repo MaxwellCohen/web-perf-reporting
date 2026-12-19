@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let pageSpeedItems: unknown[] = [];
@@ -13,10 +13,8 @@ vi.mock("@/components/common/PageSpeedGaugeChart", () => ({
 }));
 
 vi.mock("@/features/page-speed-insights/lh-categories/table/RenderNode", () => ({
-  NodeComponent: ({ item, device }: { item: { nodeLabel?: string }; device: string }) => (
-    <div data-testid="lcp-node">
-      {device}: {item.nodeLabel}
-    </div>
+  RenderNodeImage: ({ device }: { device: string }) => (
+    <div data-testid="lcp-node-image">{device}</div>
   ),
 }));
 
@@ -36,6 +34,7 @@ vi.mock("@/features/page-speed-insights/MetricCauseCard", () => ({
 
 vi.mock("lucide-react", () => ({
   ChevronDown: () => <span data-testid="chevron" />,
+  X: () => <span data-testid="close-icon" />,
 }));
 
 vi.mock("@/components/ui/accordion", () => {
@@ -522,6 +521,7 @@ describe("CWVMetricsComponent", () => {
 
     expect(screenshot?.textContent).toContain("Screenshot at FCP");
     expect(image).toHaveAttribute("src", "data:image/jpeg;base64,paint");
+    expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(() => {
       expect(
         section?.querySelector('[data-testid="cause-render-blocking-insight"]'),
