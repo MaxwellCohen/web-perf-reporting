@@ -1,6 +1,6 @@
 import http from "node:http";
 import https from "node:https";
-import { appendChunk, isLateChunk, LATE_TAIL_CHARS, makePreview } from "@maxwellcohen/stream-core";
+import { appendChunk, LATE_TAIL_CHARS, lateFramework, makePreview } from "@maxwellcohen/stream-core";
 import { normalizeMeasurement } from "./analyze";
 import type { StreamChunk, StreamMeasurement } from "./types";
 import { assertPublicHttpUrl, guardedLookup } from "./urlGuard";
@@ -75,7 +75,14 @@ export async function measureStream(rawUrl: string): Promise<StreamMeasurement> 
       if (truncated) return;
       const t = performance.now() - start;
       const text = textual ? decoder.decode(value, { stream: true }) : "";
-      appendChunk(chunks, { t, bytes: value.byteLength, preview: textual ? makePreview(text) : undefined, late: (textual && isLateChunk(text, tail)) || undefined });
+      const framework = textual ? lateFramework(text, tail) : undefined;
+      appendChunk(chunks, {
+        t,
+        bytes: value.byteLength,
+        preview: textual ? makePreview(text) : undefined,
+        late: framework ? true : undefined,
+        framework,
+      });
       tail = (tail + text).slice(-LATE_TAIL_CHARS);
       total += value.byteLength;
       if (total > MAX_BYTES) {

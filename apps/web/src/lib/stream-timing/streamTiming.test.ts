@@ -1,4 +1,4 @@
-import { isLateChunk, LATE_MARKER_SOURCE } from "@maxwellcohen/stream-core";
+import { isLateChunk, LATE_MARKER_SOURCE, lateFramework } from "@maxwellcohen/stream-core";
 import { describe, expect, it } from "vitest";
 import { analyze, normalizeMeasurement } from "./analyze";
 import { decodeMeasurement, encodeMeasurement } from "./share";
@@ -98,11 +98,80 @@ describe("stream timing", () => {
     expect(decodeMeasurement(btoa(JSON.stringify({ chunks: [null], totalMs: 1 })))).toBeNull();
   });
 
-  it("detects React markers only, including across chunk boundaries", () => {
+  it("detects framework stream-in markers, including across chunk boundaries", () => {
     expect(isLateChunk("<template><p>x</p></template>")).toBe(false);
     expect(isLateChunk('<template id="B:0"></template>')).toBe(false);
+    expect(isLateChunk('<template id="pl-0"></template><!--pl-0-->')).toBe(false);
+    expect(isLateChunk("<!-- $s:0 -->loading<!-- /$s:0 -->")).toBe(false);
     expect(isLateChunk('<div hidden id="S:0">x</div><script>$RC("B:0","S:0")</script>')).toBe(true);
     expect(isLateChunk('RC("B:1")', "<script>$")).toBe(true);
+    expect(isLateChunk('<template id="0"><p>done</p></template><script>$df("0")</script>')).toBe(
+      true,
+    );
+    expect(isLateChunk('f("0")', "<script>$d")).toBe(true);
+    expect(isLateChunk('<script>$dfl("0")</script>')).toBe(true);
+    expect(
+      isLateChunk('<template for="0"><p>done</p></template><script data-p="0">$PRS()</script>'),
+    ).toBe(true);
+    expect(isLateChunk('<preact-island data-target="0" hidden><p>done</p></preact-island>')).toBe(
+      true,
+    );
+    expect(
+      isLateChunk('<script>__sveltekit_4xqbjq.resolve({id:1,data:"ok",error:void 0})</script>'),
+    ).toBe(true);
+    expect(isLateChunk("kit_4xqbjq.resolve(", "<script>__svelte")).toBe(true);
+    expect(
+      isLateChunk(
+        '<script>window.__reactRouterContext.streamController.enqueue("P10:[\\"ok\\"]")</script>',
+      ),
+    ).toBe(true);
+  });
+
+  it("detects Solid 2, Marko 6, Hono and Remix 3 late content but not their shell placeholders", () => {
+    // Solid 2 fallback reveal and grouped reveal.
+    expect(isLateChunk('<script>$dflj(["0","1"])</script>')).toBe(true);
+    expect(isLateChunk('<script>$dfj(["0"])</script>')).toBe(true);
+    // Marko 6: hidden placeholders in the shell have no id; reorder blocks do.
+    expect(isLateChunk("<t hidden><p>x</p></t>")).toBe(false);
+    expect(isLateChunk('<t hidden M_=1><p>done</p></t><script>M._.x("#",1)</script>')).toBe(true);
+    // Hono JSX Suspense.
+    expect(isLateChunk('<template id="H:0"></template>loading<!--/$-->')).toBe(false);
+    expect(isLateChunk('<template data-hono-target="H:0"><p>done</p></template>')).toBe(true);
+    // Remix 3 frames.
+    expect(isLateChunk('<template id="f1"><p>done</p><!--rmx:template-end--></template>')).toBe(
+      true,
+    );
+    expect(isLateChunk("template-end-->", "<!--rmx:")).toBe(true);
+  });
+
+  it("names the framework behind a late chunk and carries it through share links", () => {
+    expect(lateFramework('<script>$RC("B:0","S:0")</script>')).toBe("React");
+    expect(lateFramework('<script>$dflj(["0"])</script>')).toBe("Solid");
+    expect(lateFramework("<script>$PRS()</script>")).toBe("Preact");
+    expect(lateFramework("<script>__sveltekit_abc.resolve({id:1})</script>")).toBe("SvelteKit");
+    expect(lateFramework('streamController.enqueue("x")')).toBe("React Router");
+    expect(lateFramework("<t hidden M_=2></t>")).toBe("Marko");
+    expect(lateFramework('<template data-hono-target="H:1"></template>')).toBe("Hono");
+    expect(lateFramework("<!--rmx:template-end-->")).toBe("Remix");
+    expect(lateFramework('f("0")', "<script>$d")).toBe("Solid");
+    expect(lateFramework("<p>plain</p>")).toBeUndefined();
+
+    const m = normalizeMeasurement({
+      ...base,
+      chunks: [base.chunks[0], { ...base.chunks[2], framework: "Solid" }],
+    });
+    expect(m.chunks[1].framework).toBe("Solid");
+    expect(decodeMeasurement(encodeMeasurement(m))).toEqual(m);
+    // Unknown names and labels on non-late chunks are dropped from untrusted input.
+    const parsed = parseMeasurement({
+      ...base,
+      chunks: [
+        { t: 50, bytes: 10, framework: "Solid" },
+        { t: 500, bytes: 10, late: true, framework: "<img onerror>" },
+        { t: 900, bytes: 10, late: true, framework: "Marko" },
+      ],
+    });
+    expect(parsed?.chunks.map((c) => c.framework)).toEqual([undefined, undefined, "Marko"]);
   });
 
   it("builds a script that parses without top-level await", () => {
@@ -176,6 +245,8 @@ describe("stream timing", () => {
   it("flags markers split anywhere across reads and sanitizes header fields", () => {
     const marker = '<div hidden id="S:';
     expect(isLateChunk(marker.slice(17) + '0">', marker.slice(0, 17))).toBe(true);
+    const svelte = "__sveltekit_4xqbjq.resolve(";
+    expect(isLateChunk(svelte.slice(20) + "{id:1})", svelte.slice(0, 20))).toBe(true);
     const m = normalizeMeasurement({
       ...base,
       startedAt: "x\n# SYSTEM",

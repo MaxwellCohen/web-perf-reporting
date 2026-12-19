@@ -1,4 +1,4 @@
-import { PREVIEW_CHARS } from "@maxwellcohen/stream-core";
+import { type LateFramework, PREVIEW_CHARS } from "@maxwellcohen/stream-core";
 import type { StreamMeasurement } from "./types";
 import { parseMeasurement } from "./validate";
 
@@ -17,8 +17,8 @@ type Compact = {
   v: 2;
   u: string; f?: string; s: number; ct?: string; ce?: string; m: "server" | "local"; st: string;
   h: number; tot: number; lb?: number; r?: number; tr?: 1; co?: 1;
-  /** [t, bytes, end (0 = none), late (0|1), preview] */
-  c: [number, number, number, 0 | 1, string][];
+  /** [t, bytes, end (0 = none), late (0|1), preview, framework?] */
+  c: ([number, number, number, 0 | 1, string] | [number, number, number, 0 | 1, string, LateFramework])[];
 };
 
 const MAX_ENCODED_CHARS = 12000;
@@ -30,7 +30,10 @@ function compact(m: StreamMeasurement, previews: "all" | "late" | "none"): Compa
     r: m.redirects, tr: m.truncated ? 1 : undefined, co: m.coalesced ? 1 : undefined,
     c: m.chunks.map((k) => {
       const keep = previews === "all" || (previews === "late" && k.late);
-      return [k.t, k.bytes, k.end ?? 0, k.late ? 1 : 0, keep ? (k.preview ?? "").slice(0, previews === "late" ? 40 : PREVIEW_CHARS) : ""];
+      const preview = keep ? (k.preview ?? "").slice(0, previews === "late" ? 40 : PREVIEW_CHARS) : "";
+      return k.late && k.framework
+        ? [k.t, k.bytes, k.end ?? 0, 1, preview, k.framework]
+        : [k.t, k.bytes, k.end ?? 0, k.late ? 1 : 0, preview];
     }),
   };
 }
@@ -53,7 +56,7 @@ export function decodeMeasurement(encoded: string): StreamMeasurement | null {
       url: c.u, finalUrl: c.f, status: c.s, contentType: c.ct, contentEncoding: c.ce, measuredFrom: c.m,
       startedAt: c.st, headersMs: c.h, totalMs: c.tot, lastByteMs: c.lb, redirects: c.r, truncated: c.tr === 1, coalesced: c.co === 1,
       chunks: c.c.map((k) => ({
-        t: k[0], bytes: k[1], ...(k[2] ? { end: k[2] } : {}), ...(k[3] ? { late: true } : {}), ...(k[4] ? { preview: k[4] } : {}),
+        t: k[0], bytes: k[1], ...(k[2] ? { end: k[2] } : {}), ...(k[3] ? { late: true } : {}), ...(k[4] ? { preview: k[4] } : {}), ...(k[5] ? { framework: k[5] } : {}),
       })),
     });
   } catch {
