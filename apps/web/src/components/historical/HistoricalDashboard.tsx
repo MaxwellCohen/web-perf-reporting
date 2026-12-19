@@ -17,6 +17,7 @@ import {
 } from "@/components/historical/HistoricalPerformanceCard";
 import { PercentTable } from "@/components/common/PercentTable";
 import { AdMetricsTable } from "@/components/common/AdMetricsTable";
+import { LcpSubpartsTable } from "@/components/common/LcpSubpartsTable";
 import { Details } from "@/components/ui/accordion";
 
 // Helper function to convert CruxDate to YYYY-MM-DD string
@@ -95,6 +96,11 @@ export function HistoricalDashboard({
   const firstDate = reports[0]?.record?.collectionPeriod.lastDate;
   const endDate = reports.at(-1)?.record?.collectionPeriod.lastDate;
   const latestReport = reports.at(-1);
+  const latestDateRange = latestReport
+    ? `${formatDate(latestReport.record.collectionPeriod.firstDate)} - ${formatDate(latestReport.record.collectionPeriod.lastDate)}`
+    : undefined;
+  // Compare against the first report in the selected range; with one report there is nothing to compare.
+  const firstReport = reports.length > 1 ? reports[0] : undefined;
   return (
     <CurrentPerformanceChartContext.Provider value={ChartType}>
       <Details>
@@ -169,14 +175,21 @@ export function HistoricalDashboard({
           </div>
         )}
         {!slotPending ? (
+          <LcpSubpartsTable
+            className="mt-1"
+            metrics={latestReport?.record?.metrics}
+            previousMetrics={firstReport?.record?.metrics}
+            previousLabel={
+              firstReport ? formatDate(firstReport.record.collectionPeriod.lastDate) : undefined
+            }
+            dateRange={latestDateRange}
+          />
+        ) : null}
+        {!slotPending ? (
           <AdMetricsTable
             className="mt-1"
             metrics={latestReport?.record?.metrics}
-            dateRange={
-              latestReport
-                ? `${formatDate(latestReport.record.collectionPeriod.firstDate)} - ${formatDate(latestReport.record.collectionPeriod.lastDate)}`
-                : undefined
-            }
+            dateRange={latestDateRange}
           />
         ) : null}
       </Details>

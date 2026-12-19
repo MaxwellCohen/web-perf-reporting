@@ -1,7 +1,9 @@
 import {
   COALESCE_MS,
   GAP_THRESHOLD_MS,
+  GENERIC_LATE_FRAMEWORK,
   LATE_MARKER_SOURCE,
+  LATE_MARKERS,
   LATE_TAIL_CHARS,
   PREVIEW_CHARS,
 } from "@maxwellcohen/stream-core";
@@ -10,7 +12,7 @@ import {
 export const buildLocalScript = (siteUrl: string) => String.raw`#!/usr/bin/env node
 // Measures when each chunk of a page's HTML arrives, then sends it for analysis.
 // Usage: curl -s ${siteUrl}/measure-stream.mjs | node - http://localhost:3000 [--json]
-// Works on localhost; needs Node 18+. Audit a production build (next build && next start).
+// Works on localhost; needs Node 18+. Audit a production build, not a dev server.
 (async () => {
   const args = process.argv.slice(2);
   const url = args.find((a) => !a.startsWith("--"));
@@ -21,11 +23,22 @@ export const buildLocalScript = (siteUrl: string) => String.raw`#!/usr/bin/env n
     process.exit(2);
   }
   const LATE_SRC = ${JSON.stringify(LATE_MARKER_SOURCE)};
+  const MARKERS = ${JSON.stringify(LATE_MARKERS)};
+  const GENERIC = ${JSON.stringify(GENERIC_LATE_FRAMEWORK)};
+  // Returns the framework whose marker ends inside this read (a framework beats the generic marker), or undefined.
   function late(tail, text) {
     const re = new RegExp(LATE_SRC, "g");
     const all = tail + text;
-    for (let m = re.exec(all); m; m = re.exec(all)) if (m.index + m[0].length > tail.length) return true;
-    return false;
+    let generic;
+    for (let m = re.exec(all); m; m = re.exec(all)) {
+      if (m.index + m[0].length <= tail.length) continue;
+      const hit = m[0];
+      const f = MARKERS.find((k) => new RegExp("^(?:" + k[1] + ")$").test(hit));
+      const name = f ? f[0] : "";
+      if (name !== GENERIC) return name;
+      generic = name;
+    }
+    return generic;
   }
   const signal = AbortSignal.timeout(30000);
   // Follow redirects by hand so the measured timings cover only the final response.
@@ -62,15 +75,17 @@ export const buildLocalScript = (siteUrl: string) => String.raw`#!/usr/bin/env n
     if (r.done) break;
     const t = performance.now() - t0;
     const text = textual ? dec.decode(r.value, { stream: true }) : "";
-    const isLate = late(tail, text);
+    const fw = late(tail, text);
+    const isLate = fw !== undefined;
     const head = chunks[chunks.length - 1];
     if (head && (t - (head.end === undefined ? head.t : head.end) < ${COALESCE_MS} || (chunks.length >= 20000 && t - (head.end === undefined ? head.t : head.end) < ${GAP_THRESHOLD_MS}))) {
       head.bytes += r.value.byteLength;
       head.end = t;
       if (isLate && !head.late) head.preview = text.replace(/\s+/g, " ").trim().slice(0, ${PREVIEW_CHARS});
       head.late = head.late || isLate || undefined;
+      if (fw && !head.framework) head.framework = fw;
     } else {
-      chunks.push({ t: t, bytes: r.value.byteLength, preview: text.replace(/\s+/g, " ").trim().slice(0, ${PREVIEW_CHARS}), late: isLate || undefined });
+      chunks.push({ t: t, bytes: r.value.byteLength, preview: text.replace(/\s+/g, " ").trim().slice(0, ${PREVIEW_CHARS}), late: isLate || undefined, framework: fw || undefined });
     }
     tail = (tail + text).slice(-${LATE_TAIL_CHARS});
     total += r.value.byteLength;

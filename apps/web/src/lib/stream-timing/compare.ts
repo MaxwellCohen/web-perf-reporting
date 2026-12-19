@@ -25,7 +25,7 @@ export function compareAnalyses(a: StreamAnalysis, b: StreamAnalysis): CompareRo
     row("Idle waiting", a.idleMs, b.idleMs),
     row("Idle share of body", a.idlePct, b.idlePct, "%"),
     row("Longest gap", a.longestGapMs, b.longestGapMs),
-    row("Late (Suspense) chunks", a.lateChunkCount, b.lateChunkCount, ""),
+    row("Late stream-in chunks", a.lateChunkCount, b.lateChunkCount, ""),
   ];
 }
 

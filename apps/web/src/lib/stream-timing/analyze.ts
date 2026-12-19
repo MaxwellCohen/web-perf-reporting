@@ -69,6 +69,7 @@ export function normalizeMeasurement(m: StreamMeasurement): StreamMeasurement {
       ...(c.end !== undefined && c.end > c.t ? { end: round(c.end) } : {}),
       bytes: c.bytes,
       ...(c.late ? { late: true } : {}),
+      ...(c.late && c.framework ? { framework: c.framework } : {}),
       ...(keep && c.preview ? { preview: c.preview.slice(0, PREVIEW_CHARS) } : {}),
     };
   });
@@ -137,7 +138,7 @@ export function renderStreamMarkdown(m: StreamMeasurement, a: StreamAnalysis, sh
     `- Last byte: ${ms(a.lastByteMs)} (${a.chunkCount} chunks, ${(a.totalBytes / 1024).toFixed(1)} KB)`,
     `- Body span (first chunk to last byte): ${ms(a.streamSpanMs)}`,
     `- Idle waiting (gaps >= ${a.gapThresholdMs}ms): ${ms(a.idleMs)} = ${a.idlePct}% of span; longest ${ms(a.longestGapMs)}`,
-    `- Late stream-in chunks (Suspense/RSC boundaries): ${a.lateChunkCount}`,
+    `- Late stream-in chunks (Suspense / Loading / deferred boundaries): ${a.lateChunkCount}`,
     "",
   ];
   if (!a.streamed) {
@@ -156,7 +157,7 @@ export function renderStreamMarkdown(m: StreamMeasurement, a: StreamAnalysis, sh
     }
     lines.push(
       "",
-      "Each gap is the server waiting on slow data (usually an awaited fetch/query inside a Suspense boundary). Find the boundary whose content arrives after the gap and speed up or cache its data.",
+      "Each gap is the server waiting on slow data (usually an awaited fetch/query inside a streaming boundary). Find the boundary whose content arrives after the gap and speed up or cache its data.",
       "",
     );
   }
@@ -164,7 +165,7 @@ export function renderStreamMarkdown(m: StreamMeasurement, a: StreamAnalysis, sh
     lines.push("_Timings were reported by the caller and are not verified by this site._", "");
   if (m.contentEncoding && m.contentEncoding !== "identity" && m.measuredFrom === "server") {
     lines.push(
-      "_Response was compressed: previews and Suspense-chunk detection are unavailable; timings are still valid._",
+      "_Response was compressed: previews and late-chunk detection are unavailable; timings are still valid._",
       "",
     );
   }

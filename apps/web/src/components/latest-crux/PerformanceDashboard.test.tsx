@@ -19,6 +19,16 @@ vi.mock("@/components/common/PercentTable", () => ({
   ),
 }));
 
+vi.mock("@/components/common/LcpSubpartsTable", () => ({
+  LcpSubpartsTable: (props: Record<string, unknown>) => (
+    <div data-testid="lcp-subparts">{JSON.stringify(props)}</div>
+  ),
+}));
+
+vi.mock("@/components/common/LoadingMessage", () => ({
+  LoadingMessage: () => <div data-testid="loading" />,
+}));
+
 vi.mock("@/components/latest-crux/PerformanceOptions", () => ({
   PerformanceOptions: ({
     setChartType,
@@ -185,5 +195,41 @@ describe("CurrentPerformanceDashboard", () => {
     const { container } = render(<CurrentPerformanceDashboard reportMap={reportMap as any} />);
 
     expect(container.textContent).toContain("Navigation Types");
+  });
+
+  it("passes the selected slot's metrics to the LCP subparts table, and hides it while pending", () => {
+    formatCruxReportMock.mockReturnValue([]);
+    groupByMock.mockReturnValue({});
+    const withSubparts = {
+      ...report,
+      record: {
+        ...report.record,
+        metrics: {
+          ...report.record.metrics,
+          largest_contentful_paint_image_element_render_delay: { percentiles: { p75: 420 } },
+        },
+      },
+    };
+    const reportMap = {
+      originAll: withSubparts,
+      originDESKTOP: null,
+      originTABLET: null,
+      originPHONE: null,
+      urlAll: null,
+      urlDESKTOP: null,
+      urlTABLET: null,
+      urlPHONE: null,
+    };
+
+    const ready = render(<CurrentPerformanceDashboard reportMap={reportMap as any} />);
+    const table = ready.container.querySelector('[data-testid="lcp-subparts"]');
+    expect(JSON.parse(table?.textContent ?? "{}").metrics).toEqual(withSubparts.record.metrics);
+    ready.unmount();
+
+    const pending = render(
+      <CurrentPerformanceDashboard reportMap={reportMap as any} pendingKeys={["originAll"]} />,
+    );
+    expect(pending.container.querySelector('[data-testid="loading"]')).toBeTruthy();
+    expect(pending.container.querySelector('[data-testid="lcp-subparts"]')).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { PREVIEW_CHARS } from "@maxwellcohen/stream-core";
+import { LATE_FRAMEWORKS, type LateFramework, PREVIEW_CHARS } from "@maxwellcohen/stream-core";
 import { normalizeMeasurement } from "./analyze";
 import type { StreamChunk, StreamMeasurement } from "./types";
 
@@ -23,6 +23,9 @@ export function parseMeasurement(input: unknown): StreamMeasurement | null {
       bytes: c.bytes,
       ...(typeof c.preview === "string" ? { preview: c.preview.slice(0, PREVIEW_CHARS) } : {}),
       ...(c.late === true ? { late: true } : {}),
+      ...(c.late === true && LATE_FRAMEWORKS.includes(c.framework as LateFramework)
+        ? { framework: c.framework as LateFramework }
+        : {}),
     });
   }
   const lastSeen = chunks.reduce((mx, c) => Math.max(mx, c.end ?? c.t), 0);

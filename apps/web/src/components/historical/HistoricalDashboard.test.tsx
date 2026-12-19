@@ -77,6 +77,12 @@ vi.mock("@/components/latest-crux/PerformanceOptions", () => ({
   ),
 }));
 
+vi.mock("@/components/common/LcpSubpartsTable", () => ({
+  LcpSubpartsTable: (props: Record<string, unknown>) => (
+    <div data-testid="lcp-subparts">{JSON.stringify(props)}</div>
+  ),
+}));
+
 vi.mock("@/components/latest-crux/PerformanceCard", () => ({
   CurrentPerformanceChartContext: {
     Provider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -220,5 +226,53 @@ describe("HistoricalDashboard", () => {
     );
 
     expect(container.querySelector('[data-testid="percent-table"]')).toBeTruthy();
+  });
+
+  it("compares the latest LCP subparts with the first report in the range", () => {
+    formatCruxReportMock.mockReturnValue([historyItem]);
+    groupByMock.mockReturnValue({});
+    const withDelay = (lastDate: { year: number; month: number; day: number }, p75: number) => {
+      const base = makeReport(lastDate);
+      return {
+        record: {
+          ...base.record,
+          metrics: {
+            ...base.record.metrics,
+            largest_contentful_paint_image_element_render_delay: { percentiles: { p75 } },
+          },
+        },
+      };
+    };
+    const first = withDelay({ year: 2024, month: 1, day: 15 }, 300);
+    const latest = withDelay({ year: 2024, month: 2, day: 15 }, 380);
+    const slots = (reports: unknown[]) =>
+      ({
+        originAll: reports,
+        originDESKTOP: [],
+        originTABLET: [],
+        originPHONE: [],
+        urlAll: [],
+        urlDESKTOP: [],
+        urlTABLET: [],
+        urlPHONE: [],
+      }) as any;
+
+    const many = render(<HistoricalDashboard reportMap={slots([first, latest])} />);
+    const props = JSON.parse(
+      many.container.querySelector('[data-testid="lcp-subparts"]')?.textContent ?? "{}",
+    );
+    expect(props.metrics).toEqual(latest.record.metrics);
+    expect(props.previousMetrics).toEqual(first.record.metrics);
+    expect(props.previousLabel).toBe("2024-1-15");
+    expect(props.dateRange).toBe("2024-1-1 - 2024-2-15");
+    many.unmount();
+
+    const single = render(<HistoricalDashboard reportMap={slots([latest])} />);
+    const singleProps = JSON.parse(
+      single.container.querySelector('[data-testid="lcp-subparts"]')?.textContent ?? "{}",
+    );
+    expect(singleProps.metrics).toEqual(latest.record.metrics);
+    expect(singleProps.previousMetrics).toBeUndefined();
+    expect(singleProps.previousLabel).toBeUndefined();
   });
 });
