@@ -94,13 +94,16 @@ export function OverviewSummaryBar({
               {open && withSection.has(metric.id) ? (
                 <button
                   type="button"
-                  aria-label={`${metric.title}: ${metric.displayValue ?? "no value"}. Jump to causes.`}
                   onClick={() =>
                     open.reveal([metricSectionKey(metric.id)], metricSectionId(metric.id))
                   }
-                  className="min-h-11 w-full rounded-md px-1.5 text-left hover:bg-muted"
+                  className="relative min-h-11 w-full rounded-md px-1.5 text-left hover:bg-muted"
                 >
                   {content}
+                  {/* Extends the visible text rather than replacing it, so voice control still matches. */}
+                  <span className="sr-only">
+                    {`${metric.displayValue ? "" : "No value. "}${metric.title}. Jump to causes.`}
+                  </span>
                 </button>
               ) : (
                 <div className="px-1.5">{content}</div>
