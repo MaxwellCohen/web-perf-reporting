@@ -12,11 +12,6 @@ const report = JSON.stringify({
   ).map((entry) => entry.item),
 });
 
-// Pre-existing violations tracked for follow-up; remove entries as they are fixed.
-const KNOWN: Record<string, string[]> = {
-  "/page-speed/e2e-public-id": ["aria-valid-attr-value", "label-content-name-mismatch"],
-};
-
 const routes = ["/", "/page-speed", "/page-speed/e2e-public-id", "/lh", "/viewer"];
 
 for (const route of routes) {
@@ -36,9 +31,7 @@ for (const route of routes) {
     await testInfo.attach("axe-violations", { body: summary.join("\n") || "none" });
     console.log(`[axe] ${route}: ${summary.join("; ") || "none"}`);
 
-    const blocking = violations.filter(
-      (v) => (v.impact === "critical" || v.impact === "serious") && !KNOWN[route]?.includes(v.id),
-    );
+    const blocking = violations.filter((v) => v.impact === "critical" || v.impact === "serious");
     expect(blocking.map((v) => v.id)).toEqual([]);
   });
 }
