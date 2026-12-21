@@ -13,9 +13,9 @@ export function buildLlmsTxt(siteUrl: string): string {
 
    If npx cannot find the package, use the manual flow in step 2.
 
-   Options: \`--device mobile|desktop|both\`, \`--format md|json\`, \`--file report.json\` (analyze an existing Lighthouse/PSI JSON). Lighthouse runs locally, so localhost and dev/preview servers work. Audit a production build (e.g. \`next build && next start\`), not a dev server.
+   Options: \`--device mobile|desktop|both\`, \`--format md|json\`, \`--file report.json\` (analyze an existing Lighthouse/PSI JSON), \`--runs 3\` (medians, see "Measuring a change" below), \`--save runs.json\`. Lighthouse runs locally, so localhost and dev/preview servers work. Audit a production build (e.g. \`next build && next start\`), not a dev server.
 
-   MCP: to give your agent \`audit_site\`, \`analyze_report\`, \`measure_stream\`, \`check_delivery\` and \`analyze_trace\` tools, add this stdio server config: \`{"command":"npx","args":["-y","@maxwellcohen/web-perf-report","mcp"]}\`
+   MCP: to give your agent \`audit_site\`, \`analyze_report\`, \`compare_reports\`, \`get_field_data\`, \`check_delivery\`, \`measure_stream\` and \`analyze_trace\` tools, add this stdio server config: \`{"command":"npx","args":["-y","@maxwellcohen/web-perf-report","mcp"]}\`
 
 2. Alternative / manual: run Lighthouse yourself and POST the JSON.
 
@@ -26,7 +26,7 @@ export function buildLlmsTxt(siteUrl: string): string {
    Desktop: same command with \`--preset=desktop --output-path=desktop.json\`.
    Lighthouse runs locally, so localhost and dev/preview servers work. Audit a production build (e.g. \`next build && next start\`), not a dev server.
 
-   Alternative with real-user (CrUX) field data: call the PageSpeed Insights API with your own key:
+   Alternative with real-user (CrUX) field data in the same report: call the PageSpeed Insights API with your own key (for field data alone, no key needed, see "Field data" below):
    curl -o mobile.json "https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=https://example.com&strategy=mobile&category=PERFORMANCE&category=ACCESSIBILITY&category=AGENTIC_BROWSING&category=BEST_PRACTICES&category=SEO&key=$PAGESPEED_API_KEY"
    This only works for publicly reachable URLs.
 
@@ -44,23 +44,41 @@ export function buildLlmsTxt(siteUrl: string): string {
    - **Focus areas** (JSON only): the prompt's sections as data (server, LCP, render-blocking, JavaScript, third parties, fonts, images, CLS, caching, page weight), each with evidence and advice.
    - **Platform notes**: Baseline browser-support status of web features the page uses, and Content Security Policy findings.
 
-4. Work through the speed-up prompt one focus area at a time, rebuild, re-run Lighthouse, and POST again to compare. Lab scores vary a few points between runs; compare more than one run before concluding a change helped.
+4. Work through the speed-up prompt one focus area at a time, rebuild, re-run Lighthouse, and compare (next section). Lab scores vary a few points between runs; compare more than one run before concluding a change helped.
+
+## Measuring a change (medians, before/after diff, budgets)
+
+Lab numbers move between runs, so measure with medians and let the CLI judge the difference:
+
+   npx -y @maxwellcohen/web-perf-report http://localhost:3000 --runs 3 --save before.json
+   (make the change, rebuild)
+   npx -y @maxwellcohen/web-perf-report http://localhost:3000 --runs 3 --save after.json
+   npx -y @maxwellcohen/web-perf-report diff before.json after.json
+
+- \`--runs N\` (1-5) runs Lighthouse N times per device, prints the median and the lowest-to-highest range per metric, and reports on the run closest to the median. \`--save\` writes every raw result as one JSON array; \`--file\` reads such an array back.
+- \`diff\` runs locally (nothing is uploaded) and prints, per device, a Metric | Before | After | Change | Verdict table from the medians, plus audits that newly fail or were fixed. The verdict is improved, regressed or within noise; a change is within noise when it is under the metric's noise floor, or when both sides have 2+ runs and their ranges overlap. Treat "within noise" as no change.
+- Budget gate for CI: \`--assert "lcp<2500,tbt<200,cls<0.1,score>=90"\` (metrics: score, fcp, lcp, tbt, cls, si, bytes; prefix with \`mobile:\` or \`desktop:\` to target one device) or \`--budget budget.json\` (\`{"lcp": 2500, "score": 90}\`; score is a minimum, the rest maximums). Checked against the medians; exit code 2 when a budget fails, 1 on errors. Add \`--local\` to skip the report API and print only the medians and the budget result.
+- MCP: \`audit_site\` takes \`runs\`, \`assert\` and \`saveTo\`; \`compare_reports\` takes \`beforeFile\` / \`afterFile\`.
 
 ## Rules
 
 - Work on a new branch; don't push or deploy.
 - Only POST pages you may share.
-- Run each audit 3 times (re-run the command) and compare medians. Revert changes that fail tests or don't help.
-- End with a before/after table.
+- Measure each state with \`--runs 3\` and compare medians with \`diff\`. Revert changes that fail tests or don't help.
+- End with the before/after table from \`diff\`.
 
-## Chrome UX Report (real-user Core Web Vitals)
+## Field data (what real users experience, no API key)
 
-Field data from CrUX for a public origin or URL (no API key):
+Lab runs say what could be slow; CrUX says what is slow for real Chrome users. Check it first to decide which metric to work on:
 
-  curl -s "${siteUrl}/api/agent/crux?url=https://example.com&format=md"
-  curl -s "${siteUrl}/api/agent/crux?url=https://example.com&kind=history&format=json"
+   npx -y @maxwellcohen/web-perf-report crux https://example.com/pricing
+   curl -s "${siteUrl}/api/agent/crux?url=https://example.com/pricing&format=md"
 
-\`kind\` is \`current\` (default) or \`history\`. Markdown lists p75 LCP/INP/CLS/FCP/TTFB per origin/URL × device scope; JSON has the same under \`scopes[]\`. Bare domains like \`example.com\` work. Rate-limited.
+Returns p75 LCP, INP, CLS, FCP, TTFB and RTT with a good / needs-improvement / poor rating for the page and its origin on phone, desktop, tablet and all devices; whether Core Web Vitals pass; the LCP image subparts (time to first byte, resource load delay, resource load duration, element render delay) when CrUX reports them; a trend against about 4 weeks ago and the oldest stored period that flags only real moves (a rating change, or more than 10%); and one line on what to work on first. \`format=json\` returns the same as data; \`trend=0\` (CLI \`--no-trend\`) skips the trend. MCP tool: \`get_field_data\` (url, trend?).
+
+- Public URLs only. Pages with little traffic have no URL-level data; the report then says in bold that every number is for the whole origin, not the page. Do not present origin numbers as the page's.
+- CrUX is a trailing 28-day window, so a fix takes up to 28 days to show fully. Use lab medians to verify a change and field data to choose and confirm priorities.
+- Slots listed under "Not available" were still loading; retry after a few seconds.
 
 ## Streaming timing (when does the HTML actually finish?)
 
@@ -76,16 +94,16 @@ Streaming frameworks (Next.js, SolidStart, Preact, SvelteKit, React Router, Mark
   Compare: add \`&compare=https://other.example\`.
 - No Node CLI available: \`curl -s ${siteUrl}/measure-stream.mjs | node - http://localhost:3000\` (single URL). The script only fetches the given URL and POSTs the chunk timings to this site; read it first if you prefer (curl the URL without the pipe).
 
-Output (markdown): TTFB, first chunk, last byte, idle waiting (gaps >= 100ms) and its share of the body span, each gap with the chunk that arrived after it (late completions show as framework swap scripts such as React \`$RC(\`, Solid \`$df(\`, Preact \`$PRS(\` / \`<template for=\`, SvelteKit \`__sveltekit_*.resolve(\`, React Router \`streamController.enqueue(\`, Marko \`<t hidden M_=\`, Hono \`<template data-hono-target=\`, or Remix 3 \`<!--rmx:template-end-->\`, marked "Streamed" on the page), and a shareable link to ${siteUrl}/stream. With two URLs you also get a delta table (B − A; negative is better) and a one-line verdict. A long gap means a server-side await inside a streaming boundary: find that boundary's data fetch and speed up or cache it.
+Output (markdown): TTFB, first chunk, last byte, idle waiting (gaps >= 100ms) and its share of the body span, each gap with the chunk that arrived after it (late completions show as framework swap scripts such as React \`$RC(\`, Solid \`$df(\`, Preact \`$PRS(\`, SvelteKit \`__sveltekit_*.resolve(\`, React Router \`streamController.enqueue(\`, Marko \`<t hidden M_=\`, Hono \`<template data-hono-target=\`, Remix 3 \`<!--rmx:template-end-->\`, or native HTML out-of-order streaming \`<template for=\`, marked "Streamed" on the page), and a shareable link to ${siteUrl}/stream. With two URLs you also get a delta table (B − A; negative is better) and a one-line verdict. A long gap means a server-side await inside a streaming boundary: find that boundary's data fetch and speed up or cache it.
 
 ## Delivery check (ghost errors: 200 OK but an incomplete body)
 
 A server log can say 200 while the client (Googlebot, a browser) received a truncated response: HTTP/2 RST_STREAM mid-body, an early socket close, or a proxy read timeout. This fetches the page and its scripts/styles like a crawler (Googlebot smartphone UA by default), compares bytes received with content-length, checks compressed streams and JavaScript parse completeness, and reports DNS/TCP/TLS/TTFB timings plus a ready-to-paste engineering ticket per ghost.
 
-- localhost / preview (measured on this machine; Node 20+) with the CLI:
-  npx -y @maxwellcohen/web-perf-report delivery http://localhost:3000
-  Options: \`--ua googlebot|chrome\`, \`--runs 1|2|3\`, \`--slow-read\`, \`--format md|json\`. Also the \`check_delivery\` MCP tool.
-- Public sites (measured from the server, max 10 assets, runs <= 3; optional \`&ua=chrome\`, \`&slowRead=1\`):
+- localhost / staging / behind your own proxy (measured on this machine; Node 20+) with the CLI:
+  npx -y @maxwellcohen/web-perf-report delivery http://localhost:3000 --runs 3 --slow-read
+  Options: \`--runs 1-10\` (keeps the worst result per resource), \`--slow-read\` (read at 50 kB/s so write timeouts can fire; \`--slow-read-rate <bytes/sec>\` to set the rate), \`--ua googlebot|chrome\`, \`--max-assets N\` (default 20), \`--insecure\` (self-signed certificates), \`--format md|json\`. It is also the \`check_delivery\` tool (url, runs?, slowRead?, userAgent?, insecure?) of the CLI's MCP server.
+- Public site (measured from the server, no install; max 10 assets, runs <= 3; optional \`&ua=chrome\`, \`&slowRead=1\`):
   curl -s "${siteUrl}/api/agent/delivery?url=https://example.com&format=md"
 
 Measured from one machine, not from Google's renderer: a ghost there may not reproduce elsewhere.

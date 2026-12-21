@@ -34,7 +34,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.62.0",
-    "next": "canary",
+    "next": "16.5.0",
     "pako": "^3.0.3",
     "posthog-js": "^1.439.0",
     "react": "canary",

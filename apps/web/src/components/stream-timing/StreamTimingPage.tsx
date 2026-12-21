@@ -149,8 +149,9 @@ export default function StreamTimingPage() {
       <h1 className="text-xl font-semibold">Streaming timing</h1>
       <p className="text-sm text-muted-foreground">
         Measures when each HTML chunk arrives. Late stream-in chunks from React, Solid, Preact,
-        SvelteKit, React Router, Marko, Hono, and Remix are marked Streamed. Qwik, Vue, Astro, and
-        Angular stream in order, so their gaps show without that label.
+        SvelteKit, React Router, Marko, Hono, Remix, and native HTML{" "}
+        <code>&lt;template for&gt;</code> out-of-order streaming are marked Streamed. Qwik, Vue,
+        Astro, and Angular stream in order, so their gaps show without that label.
       </p>
       <form
         className="flex flex-col gap-2"

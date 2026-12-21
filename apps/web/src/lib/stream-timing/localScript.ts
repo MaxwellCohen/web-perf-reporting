@@ -1,6 +1,7 @@
 import {
   COALESCE_MS,
   GAP_THRESHOLD_MS,
+  GENERIC_LATE_FRAMEWORK,
   LATE_MARKER_SOURCE,
   LATE_MARKERS,
   LATE_TAIL_CHARS,
@@ -23,17 +24,21 @@ export const buildLocalScript = (siteUrl: string) => String.raw`#!/usr/bin/env n
   }
   const LATE_SRC = ${JSON.stringify(LATE_MARKER_SOURCE)};
   const MARKERS = ${JSON.stringify(LATE_MARKERS)};
-  // Returns the framework whose marker ends inside this read, or undefined.
+  const GENERIC = ${JSON.stringify(GENERIC_LATE_FRAMEWORK)};
+  // Returns the framework whose marker ends inside this read (a framework beats the generic marker), or undefined.
   function late(tail, text) {
     const re = new RegExp(LATE_SRC, "g");
     const all = tail + text;
+    let generic;
     for (let m = re.exec(all); m; m = re.exec(all)) {
       if (m.index + m[0].length <= tail.length) continue;
       const hit = m[0];
       const f = MARKERS.find((k) => new RegExp("^(?:" + k[1] + ")$").test(hit));
-      return f ? f[0] : "";
+      const name = f ? f[0] : "";
+      if (name !== GENERIC) return name;
+      generic = name;
     }
-    return undefined;
+    return generic;
   }
   const signal = AbortSignal.timeout(30000);
   // Follow redirects by hand so the measured timings cover only the final response.

@@ -1,47 +1,61 @@
-import {
-  checkDelivery,
-  CHROME_UA,
-  GOOGLEBOT_SMARTPHONE_UA,
-  type DeliveryReport,
-} from "@maxwellcohen/delivery-core";
-import { renderDeliveryMarkdown } from "@maxwellcohen/delivery-core/render";
-import { assertHttpUrl, type Format } from "./core.js";
+import { checkDelivery, CHROME_UA, GOOGLEBOT_SMARTPHONE_UA, renderDeliveryMarkdown } from "@maxwellcohen/delivery-core";
+import { parseHttpUrl, type Format } from "./core.js";
 
-const DEFAULT_SLOW_READ = 50_000;
-const MAX_ASSETS = 10;
-const FETCH_TIMEOUT_MS = 10_000;
-const BUDGET_MS = 25_000;
+export const DELIVERY_MAX_RUNS = 10;
+export const DEFAULT_MAX_ASSETS = 20;
+export const DEFAULT_SLOW_READ_BYTES_PER_SEC = 50_000;
+// Local checks have no serverless time limit, so allow slower origins than the hosted check does.
+const FETCH_TIMEOUT_MS = 30_000;
 
-export type DeliveryUa = "googlebot" | "chrome";
+export type DeliveryUserAgent = "googlebot" | "chrome";
 
-export interface DeliveryCliOptions {
+export interface DeliveryRunOptions {
   url: string;
-  format?: Format;
+  /** Fetch the document and each asset this many times and keep the worst result (1-10). */
   runs?: number;
-  ua?: DeliveryUa;
+  /** Read slowly (50,000 B/s) so server and proxy write timeouts can fire. */
   slowRead?: boolean;
+  /** Slow-read rate in bytes per second; implies slowRead. */
+  slowReadRate?: number;
+  userAgent?: DeliveryUserAgent;
+  maxAssets?: number;
+  /** Accept self-signed certificates. */
+  insecure?: boolean;
+  format?: Format;
   onProgress?: (message: string) => void;
 }
 
-/** Check a URL (localhost works) for ghost 2xx responses with incomplete bodies. */
-export async function runDelivery(opts: DeliveryCliOptions): Promise<string> {
-  const url = assertHttpUrl(opts.url);
-  const runs = Math.min(3, Math.max(1, Math.floor(opts.runs ?? 1) || 1));
-  opts.onProgress?.(`Checking delivery for ${url}...`);
-  const report: DeliveryReport = await checkDelivery(url, {
+function wholeNumber(name: string, value: number, min: number, max: number): number {
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`${name} must be a whole number from ${min} to ${max}.`);
+  }
+  return value;
+}
+
+/**
+ * Fetch a page and its scripts/stylesheets from this machine (localhost and private hosts work) and report
+ * ghost responses: a 2xx status whose body arrived incomplete.
+ */
+export async function runDelivery(opts: DeliveryRunOptions): Promise<string> {
+  const url = parseHttpUrl(opts.url).href;
+  const runs = wholeNumber("runs", opts.runs ?? 1, 1, DELIVERY_MAX_RUNS);
+  const maxAssets = wholeNumber("maxAssets", opts.maxAssets ?? DEFAULT_MAX_ASSETS, 0, 200);
+  if (opts.slowReadRate !== undefined && !(Number.isFinite(opts.slowReadRate) && opts.slowReadRate >= 1000)) {
+    throw new Error("The slow-read rate must be at least 1000 bytes per second.");
+  }
+  const slowReadBytesPerSec = opts.slowReadRate ?? (opts.slowRead ? DEFAULT_SLOW_READ_BYTES_PER_SEC : undefined);
+  opts.onProgress?.(`Checking delivery of ${url}${runs > 1 ? ` (${runs} runs)` : ""}...`);
+  const report = await checkDelivery(url, {
     runs,
-    maxAssets: MAX_ASSETS,
-    userAgent: opts.ua === "chrome" ? CHROME_UA : GOOGLEBOT_SMARTPHONE_UA,
-    slowReadBytesPerSec: opts.slowRead ? DEFAULT_SLOW_READ : undefined,
+    slowReadBytesPerSec,
+    maxAssets,
+    userAgent: opts.userAgent === "chrome" ? CHROME_UA : GOOGLEBOT_SMARTPHONE_UA,
+    insecure: opts.insecure,
     timeoutMs: FETCH_TIMEOUT_MS,
-    deadlineMs: BUDGET_MS,
     measuredFrom: "local",
   });
   if (!report.document.status) {
     throw new Error(`Could not fetch the page: ${report.document.note ?? "no response"}`);
   }
-  if ((opts.format ?? "md") === "json") {
-    return `${JSON.stringify(report, null, 2)}\n`;
-  }
-  return renderDeliveryMarkdown(report);
+  return opts.format === "json" ? JSON.stringify(report, null, 2) : renderDeliveryMarkdown(report);
 }

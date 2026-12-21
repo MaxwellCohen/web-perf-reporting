@@ -144,6 +144,29 @@ describe("stream timing", () => {
     expect(isLateChunk("template-end-->", "<!--rmx:")).toBe(true);
   });
 
+  it("detects native <template for> out-of-order streaming", () => {
+    expect(lateFramework('<template for="photo"><img src="a.jpg"></template>')).toBe("Native HTML");
+    expect(lateFramework("<template for=list><li>x</li></template>")).toBe("Native HTML");
+    expect(lateFramework('<template id="p1" shadowrootmode="open" for="x"></template>')).toBe(
+      "Native HTML",
+    );
+    // Split across reads, including a long attribute run before `for=`.
+    const long = '<template id="patch-0123456789-abcdefghij" for="x">';
+    expect(lateFramework(long.slice(40), long.slice(0, 40))).toBe("Native HTML");
+    expect(lateFramework("", long)).toBeUndefined();
+    // Shell placeholders and look-alikes are not late.
+    expect(isLateChunk('<template><p>x</p></template><?marker name="x">')).toBe(false);
+    expect(isLateChunk('<template data-for="x"></template>')).toBe(false);
+    expect(isLateChunk('<template id="x"></template><label for="y">')).toBe(false);
+    // A framework marker in the same read wins the label.
+    expect(lateFramework('<template for="0"><p>done</p></template><script>$PRS()</script>')).toBe(
+      "Preact",
+    );
+    expect(lateFramework('<template for="0"></template>', "<script>$PRS()</script>")).toBe(
+      "Native HTML",
+    );
+  });
+
   it("names the framework behind a late chunk and carries it through share links", () => {
     expect(lateFramework('<script>$RC("B:0","S:0")</script>')).toBe("React");
     expect(lateFramework('<script>$dflj(["0"])</script>')).toBe("Solid");

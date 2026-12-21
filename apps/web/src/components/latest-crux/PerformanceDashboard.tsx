@@ -9,6 +9,7 @@ import { PerformanceOptions } from "@/components/latest-crux/PerformanceOptions"
 import type { CruxReportMap, DeviceType, Scope } from "@/components/latest-crux/types";
 import { PercentTable } from "@/components/common/PercentTable";
 import { AdMetricsTable } from "@/components/common/AdMetricsTable";
+import { LcpSubpartsTable } from "@/components/common/LcpSubpartsTable";
 import { formatCruxReport, formatDate, groupBy } from "@/lib/utils";
 import { useState } from "react";
 import { LoadingMessage } from "@/components/common/LoadingMessage";
@@ -133,6 +134,9 @@ export function CurrentPerformanceDashboard({
       ) : null}
       {!slotFailed && navigation_types ? (
         <PercentTable title="Navigation Types" data={navigation_types} />
+      ) : null}
+      {!slotPending && !slotFailed ? (
+        <LcpSubpartsTable className="mt-1" metrics={report?.record?.metrics} />
       ) : null}
       {!slotPending && !slotFailed ? (
         <AdMetricsTable className="mt-1" metrics={report?.record?.metrics} />

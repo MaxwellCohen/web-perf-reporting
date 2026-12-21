@@ -27,7 +27,11 @@ export function ElementScreenshotRenderer({
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <div className="flex cursor-zoom-in items-center justify-center hover:scale-110 hover:shadow-md">
+        <button
+          type="button"
+          aria-label="Enlarge element screenshot"
+          className="flex cursor-zoom-in items-center justify-center hover:scale-110 hover:shadow-md"
+        >
           {isClient ? (
             <RenderThumbnails
               maxThumbnailSize={maxThumbnailSize}
@@ -35,7 +39,7 @@ export function ElementScreenshotRenderer({
               screenshot={screenshot}
             />
           ) : null}
-        </div>
+        </button>
       </DialogTrigger>
       <DialogContent className={FULLSCREEN_DIALOG_CLASS}>
         <DialogTitle className="pr-8 text-base sm:text-lg">Screenshot</DialogTitle>

@@ -1,7 +1,7 @@
 {
   "name": "@maxwellcohen/web-perf-report",
-  "version": "0.4.0",
-  "description": "Agent-ready web performance CLI and MCP server: Lighthouse audits, streamed-HTML timing, delivery/ghost checks, and Chrome trace analysis.",
+  "version": "0.5.0",
+  "description": "Agent-ready web performance CLI and MCP server: Lighthouse audits with median runs, diffs and budgets, real-user CrUX field data, delivery (ghost-response) checks, streamed-HTML timing and Chrome trace analysis.",
   "license": "MIT",
   "author": "Maxwell Cohen",
   "type": "module",
@@ -38,7 +38,7 @@
   "scripts": {
     "build": "tsdown",
     "dev": "tsdown --watch",
-    "test": "pnpm build && vitest run",
+    "test": "vitest run",
     "test:watch": "vitest",
     "lint:pkg": "publint"
   },
