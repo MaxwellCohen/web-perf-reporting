@@ -21,6 +21,7 @@ import PostHogPageView from "@/app/PostHogPageView";
 describe("app/PostHogPageView", () => {
   beforeEach(() => {
     captureMock.mockReset();
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "test-key");
     pathnameValue = "/reports";
     searchParamsValue = new URLSearchParams("device=mobile");
     // happy-dom has undefined origin by default; stub for URL construction
@@ -43,6 +44,15 @@ describe("app/PostHogPageView", () => {
 
   it("skips tracking when pathname is unavailable", async () => {
     pathnameValue = null;
+
+    render(<PostHogPageView />);
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(captureMock).not.toHaveBeenCalled();
+  });
+
+  it("skips tracking when PostHog is not configured", async () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "");
 
     render(<PostHogPageView />);
 

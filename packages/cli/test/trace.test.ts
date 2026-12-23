@@ -109,7 +109,8 @@ describe("trace reports", () => {
     expect(report.coreWebVitals.cls).toMatchObject({ value: 0.05, rating: "good" });
     expect(report.coreWebVitals.inp).toMatchObject({ valueMs: 200, rating: "good", interactionType: "pointerdown" });
     expect(report.mainThreadBreakdown.totalMs).toBe(1300);
-    expect(report.mainThreadBreakdown.scriptingMs).toBeGreaterThan(0);
+    // A 100ms task holding a 50ms function call.
+    expect(report.mainThreadBreakdown).toMatchObject({ scriptingMs: 50, systemMs: 50, idleMs: 1200 });
   });
 
   it("extracts interaction subparts and navigations", async () => {
@@ -382,6 +383,23 @@ describe("trace reports", () => {
     if (found.command !== "find") throw new Error("wrong report");
     expect(found.totalCalls).toBe(1);
     expect(found.calls[0]).toMatchObject({ durationMs: 50, url: "https://cdn.test/a.js", lineNumber: 3 });
+  });
+
+  it("reports task trees in milliseconds", async () => {
+    const bottomUp = await analyzeTraceBody(miniTrace(), { command: "tasks", tree: "bottom-up" });
+    if (bottomUp.command !== "tasks") throw new Error("wrong report");
+    expect(bottomUp.tasks).toContainEqual(
+      expect.objectContaining({ functionName: "work", durationMs: 50, selfTimeMs: 50 }),
+    );
+
+    const topDown = await analyzeTraceBody(miniTrace(), { command: "tasks", tree: "top-down" });
+    if (topDown.command !== "tasks") throw new Error("wrong report");
+    expect(topDown.tasks[0]).toMatchObject({ functionName: "RunTask", durationMs: 100, selfTimeMs: 50 });
+
+    // Only the second half of the task falls inside the window.
+    const ranged = await analyzeTraceBody(miniTrace(), { command: "tasks", tree: "top-down", timeRange: "250ms,1s" });
+    if (ranged.command !== "tasks") throw new Error("wrong report");
+    expect(ranged.tasks[0]).toMatchObject({ functionName: "RunTask", durationMs: 50 });
   });
 
   it("extracts layout-shift clusters", async () => {

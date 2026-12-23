@@ -43,7 +43,7 @@ export function SpeedUpPromptSection() {
           <div className="flex flex-wrap items-center gap-2" aria-label="Focus areas">
             <span className="text-xs text-muted-foreground">Focus areas:</span>
             {prompt.focusAreas.map((area) => (
-              <Badge key={area.id} variant="secondary">
+              <Badge key={area.id} variant="secondary" className="shrink whitespace-normal">
                 {area.title}
               </Badge>
             ))}

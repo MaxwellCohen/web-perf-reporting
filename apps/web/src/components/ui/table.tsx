@@ -1,126 +1,112 @@
+"use client";
+
 import * as React from "react";
-
 import { cn } from "@/lib/utils";
-import { tableElementProps, withDisplayName } from "@/components/ui/tablePrimitives";
 
-function forwardTableSection(
-  element: "thead" | "tbody" | "tfoot",
-  displayName: string,
-  defaultClass: string,
-) {
-  const Comp = React.forwardRef<
-    HTMLTableSectionElement,
-    React.HTMLAttributes<HTMLTableSectionElement>
-  >(({ className, ...props }, ref) =>
-    React.createElement(
-      element,
-      tableElementProps<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
-        defaultClass,
-        className,
-        ref,
-        props,
-      ),
-    ),
+function Table({
+  className,
+  wrapperClassName,
+  ...props
+}: React.ComponentProps<"table"> & { wrapperClassName?: string }) {
+  return (
+    <div
+      data-slot="table-container"
+      className={cn("relative w-full overflow-x-auto", wrapperClassName)}
+    >
+      <table
+        data-slot="table"
+        className={cn("w-full table-fixed caption-bottom text-sm", className)}
+        suppressHydrationWarning
+        {...props}
+      />
+    </div>
   );
-  return withDisplayName(Comp, displayName);
 }
 
-function forwardTableCell<E extends "th" | "td">(
-  element: E,
-  displayName: string,
-  defaultClass: string,
-) {
-  type Props = E extends "th"
-    ? React.ThHTMLAttributes<HTMLTableCellElement>
-    : React.TdHTMLAttributes<HTMLTableCellElement>;
-  const Comp = React.forwardRef<HTMLTableCellElement, Props>(({ className, ...props }, ref) =>
-    React.createElement(
-      element,
-      tableElementProps<HTMLTableCellElement, Props>(
-        defaultClass,
-        className,
-        ref,
-        props as unknown as Props,
-      ),
-    ),
-  );
-  return withDisplayName(Comp, displayName);
-}
-
-function forwardTableRow(displayName: string, defaultClass: string) {
-  const Comp = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTMLTableRowElement>>(
-    ({ className, ...props }, ref) =>
-      React.createElement(
-        "tr",
-        tableElementProps<HTMLTableRowElement, React.HTMLAttributes<HTMLTableRowElement>>(
-          defaultClass,
-          className,
-          ref,
-          props,
-        ),
-      ),
-  );
-  return withDisplayName(Comp, displayName);
-}
-
-function forwardTableCaption(displayName: string, defaultClass: string) {
-  const Comp = React.forwardRef<
-    HTMLTableCaptionElement,
-    React.HTMLAttributes<HTMLTableCaptionElement>
-  >(({ className, ...props }, ref) =>
-    React.createElement(
-      "caption",
-      tableElementProps<HTMLTableCaptionElement, React.HTMLAttributes<HTMLTableCaptionElement>>(
-        defaultClass,
-        className,
-        ref,
-        props,
-      ),
-    ),
-  );
-  return withDisplayName(Comp, displayName);
-}
-
-const Table = React.forwardRef<
-  HTMLTableElement,
-  React.HTMLAttributes<HTMLTableElement> & { wrapperClassName?: string }
->(({ className, wrapperClassName, ...props }, ref) => (
-  <div className={cn("relative w-full overflow-auto", wrapperClassName)}>
-    <table
-      ref={ref}
-      className={cn("w-full caption-bottom text-sm table-fixed", className)}
+function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
+  return (
+    <thead
+      data-slot="table-header"
+      className={cn("[&_tr]:border-b", className)}
       suppressHydrationWarning
       {...props}
     />
-  </div>
-));
-Table.displayName = "Table";
+  );
+}
 
-const TableHeader = forwardTableSection("thead", "TableHeader", "[&_tr]:border-b");
-const TableBody = forwardTableSection("tbody", "TableBody", "[&_tr:last-child]:border-0");
-const TableFooter = forwardTableSection(
-  "tfoot",
-  "TableFooter",
-  "border-t bg-muted/50 font-medium [&>tr]:last:border-b-0",
-);
+function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
+  return (
+    <tbody
+      data-slot="table-body"
+      className={cn("[&_tr:last-child]:border-0", className)}
+      suppressHydrationWarning
+      {...props}
+    />
+  );
+}
 
-const TableRow = forwardTableRow(
-  "TableRow",
-  "border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted",
-);
+function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
+  return (
+    <tfoot
+      data-slot="table-footer"
+      className={cn("border-t bg-muted/50 font-medium [&>tr]:last:border-b-0", className)}
+      suppressHydrationWarning
+      {...props}
+    />
+  );
+}
 
-const TableHead = forwardTableCell(
-  "th",
-  "TableHead",
-  "h-10 px-2 text-left align-top font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5 border",
-);
+function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
+  return (
+    <tr
+      data-slot="table-row"
+      className={cn(
+        "border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
+        className,
+      )}
+      suppressHydrationWarning
+      {...props}
+    />
+  );
+}
 
-const TableCell = forwardTableCell(
-  "td",
-  "TableCell",
-  "p-2 align-top [&:has([role=checkbox])]:pr-0 *:[[role=checkbox]]:translate-y-0.5",
-);
+function TableHead({ className, ...props }: React.ComponentProps<"th">) {
+  return (
+    <th
+      data-slot="table-head"
+      className={cn(
+        "h-10 border px-2 text-left align-top font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        className,
+      )}
+      suppressHydrationWarning
+      {...props}
+    />
+  );
+}
 
-const TableCaption = forwardTableCaption("TableCaption", "mt-4 text-sm text-muted-foreground");
+function TableCell({ className, ...props }: React.ComponentProps<"td">) {
+  return (
+    <td
+      data-slot="table-cell"
+      className={cn(
+        "p-2 align-top [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        className,
+      )}
+      suppressHydrationWarning
+      {...props}
+    />
+  );
+}
+
+function TableCaption({ className, ...props }: React.ComponentProps<"caption">) {
+  return (
+    <caption
+      data-slot="table-caption"
+      className={cn("mt-4 text-sm text-muted-foreground", className)}
+      suppressHydrationWarning
+      {...props}
+    />
+  );
+}
 
 export { Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableCell, TableCaption };

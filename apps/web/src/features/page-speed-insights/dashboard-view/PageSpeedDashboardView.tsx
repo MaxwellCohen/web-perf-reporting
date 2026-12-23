@@ -126,7 +126,7 @@ export function PageSpeedDashboardView() {
           patchDashboardSearch({ tab: value, open: null }, "push");
         }}
       >
-        <div className="-mx-3 overflow-x-auto px-3">
+        <div className="-mx-3 overflow-x-auto px-3 pb-1">
           <TabsList>
             {TABS.map(({ value, label }) => (
               <TabsTrigger key={value} className={tabTriggerClassName} value={value}>
@@ -136,7 +136,7 @@ export function PageSpeedDashboardView() {
           </TabsList>
         </div>
         {TABS.map(({ value, Panel }) => (
-          <TabsContent key={value} value={value} className="mt-4">
+          <TabsContent key={value} value={value} className="mt-1">
             <Panel />
           </TabsContent>
         ))}

@@ -1,10 +1,10 @@
-import type { RefObject } from "react";
-import type { ButtonProps } from "@/components/ui/button";
+import type { ComponentProps, RefObject } from "react";
+import type { Button } from "@/components/ui/button";
 import { CopyTableMenuButton } from "@/features/page-speed-insights/tanstack-table-v9/CopyTableMenuButton";
 import { htmlTableToCsv } from "@/features/page-speed-insights/tanstack-table-v9/htmlTableToCsv";
 import { htmlTableToMarkdown } from "@/features/page-speed-insights/tanstack-table-v9/htmlTableToMarkdown";
 
-type CopyHtmlTableButtonProps = Omit<ButtonProps, "onClick"> & {
+type CopyHtmlTableButtonProps = Omit<ComponentProps<typeof Button>, "onClick"> & {
   tableRef: RefObject<HTMLTableElement | null>;
   resetDelay?: number;
 };

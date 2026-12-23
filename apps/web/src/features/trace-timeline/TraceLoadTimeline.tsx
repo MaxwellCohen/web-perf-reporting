@@ -55,8 +55,8 @@ export function TraceLoadTimeline({ trace }: { trace: ParsedTrace }) {
       />
       <UnifiedWaterfall load={load} axisEndMs={trace.duration} />
       {rows.length > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
+        <Card className="gap-3">
+          <CardHeader>
             <CardTitle>Page Load Timeline</CardTitle>
             <p className="text-sm text-muted-foreground">
               Key navigation and paint timings from the trace ({trace.longTasks.length} long tasks ≥

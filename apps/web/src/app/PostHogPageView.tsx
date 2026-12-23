@@ -11,7 +11,8 @@ export default function PostHogPageView() {
   // Track pageviews. Dynamic import keeps posthog-js out of the initial
   // client bundle; pageview capture is fire-and-forget after hydration.
   useEffect(() => {
-    if (!pathname) return;
+    // Without a key PostHog is never initialised, and capturing would log an error.
+    if (!pathname || !process.env.NEXT_PUBLIC_POSTHOG_KEY) return;
     let url = window.origin + pathname;
     const query = searchParams.toString();
     if (query) {

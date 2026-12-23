@@ -188,7 +188,7 @@ function LoadingStoryView({
           <Alert className="border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
             <TriangleAlert className="h-4 w-4" />
             <AlertTitle>Possible LCP remount</AlertTitle>
-            <AlertDescription>
+            <AlertDescription className="text-current">
               {remountLabels.join(", ")}: text LCP, mostly element render delay, and observed LCP
               well after FCP. This can happen when hydration replaces DOM and Chrome re-records LCP.
               Confirm with a performance trace.

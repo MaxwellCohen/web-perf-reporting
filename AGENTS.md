@@ -38,7 +38,7 @@ Web-only extras: `pnpm --filter web test:e2e` (Playwright), `knip`. API migratio
 ## Conventions
 
 - Tests are colocated (`*.test.ts[x]`, Vitest). Add/adjust a test with behavior changes; run the affected package's tests before finishing.
-- Web uses oxlint/oxfmt (not eslint/prettier) and `tsgo` for typecheck.
+- Web uses oxlint/oxfmt (not eslint/prettier) and `tsc` (TypeScript 7) for typecheck.
 - CI path-filters per package (`.github/workflows/ci.yml`); markdown-only changes skip CI.
 - Don't hand-edit generated files: `apps/api/db/migrations/meta`, `pnpm-lock.yaml`, `apps/api/void.lock.json`, `next-env.d.ts`.
 - Changing the CLI's published behavior: bump `packages/cli/package.json` version (merging to main publishes).

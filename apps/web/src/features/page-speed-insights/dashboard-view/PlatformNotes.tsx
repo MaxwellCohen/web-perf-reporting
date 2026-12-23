@@ -163,8 +163,8 @@ export function PlatformNotesOverview() {
       className={cn("grid grid-cols-1 gap-4", cards.length > 1 && "lg:grid-cols-2")}
     >
       {cards.map((card) => (
-        <Card key={card.label} className="min-w-0">
-          <CardHeader className="pb-3">
+        <Card key={card.label} className="min-w-0 gap-1">
+          <CardHeader>
             <CardTitle className="text-base">{card.label}</CardTitle>
           </CardHeader>
           <CardContent>

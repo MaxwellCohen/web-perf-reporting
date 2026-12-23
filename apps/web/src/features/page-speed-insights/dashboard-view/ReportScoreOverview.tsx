@@ -126,11 +126,11 @@ function MetricTile({ metric }: { metric: MetricScore }) {
 
 function ReportScoreCard({ summary }: { summary: ReportScoreSummary }) {
   return (
-    <Card className="min-w-0" data-testid="report-score-card">
-      <CardHeader className="space-y-0 px-3 py-2">
+    <Card className="min-w-0 gap-0 pt-2 pb-3" data-testid="report-score-card">
+      <CardHeader className="px-3">
         <CardTitle className="text-sm">{summary.label}</CardTitle>
       </CardHeader>
-      <CardContent className="flex flex-col gap-2.5 px-3 pb-3 pt-0">
+      <CardContent className="flex flex-col gap-2.5 px-3">
         <div className="flex items-center gap-3">
           <div className="flex flex-col items-center gap-0.5">
             <ScoreRing score={summary.performance?.score ?? null} label="Performance" />

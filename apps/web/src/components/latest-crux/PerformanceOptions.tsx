@@ -30,7 +30,7 @@ export function PerformanceOptions({
 }: PerformanceOptionsProps) {
   const id = useId();
   return (
-    <Card className="flex flex-row gap-2 flex-wrap sticky pl-2">
+    <Card className="sticky flex-row flex-wrap gap-2 py-0 pl-2">
       <OptionsSelector
         id={`current-chart-scope${id}`}
         title="Report Scope"
