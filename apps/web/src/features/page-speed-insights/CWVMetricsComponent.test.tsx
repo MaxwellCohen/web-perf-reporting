@@ -33,8 +33,8 @@ vi.mock("@/features/page-speed-insights/MetricCauseCard", () => ({
 }));
 
 vi.mock("lucide-react", () => ({
-  ChevronDown: () => <span data-testid="chevron" />,
-  X: () => <span data-testid="close-icon" />,
+  ChevronDownIcon: () => <span data-testid="chevron" />,
+  XIcon: () => <span data-testid="close-icon" />,
 }));
 
 vi.mock("@/components/ui/accordion", () => {

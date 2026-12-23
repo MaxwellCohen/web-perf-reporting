@@ -245,7 +245,7 @@ export function ImpactRanking({ item }: { item: PageSpeedInsights }) {
         {planItems.length ? (
           <div className="flex flex-wrap gap-1.5">
             {planItems.map((o) => (
-              <Badge key={o.id} variant="secondary">
+              <Badge key={o.id} variant="secondary" className="shrink whitespace-normal">
                 {o.title}
               </Badge>
             ))}

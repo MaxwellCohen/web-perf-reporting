@@ -1,8 +1,8 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
-import { useTransition } from "react";
-import { Button, type ButtonProps } from "@/components/ui/button";
+import { type ComponentProps, useTransition } from "react";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 type CopyTableFormat = "csv" | "markdown";
 
-type CopyTableMenuButtonProps = Omit<ButtonProps, "onClick"> & {
+type CopyTableMenuButtonProps = Omit<ComponentProps<typeof Button>, "onClick"> & {
   getCopyText: (format: CopyTableFormat) => string | null;
   resetDelay?: number;
 };

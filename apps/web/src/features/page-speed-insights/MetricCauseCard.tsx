@@ -138,7 +138,7 @@ export function MetricCauseCard({
   }
 
   return (
-    <Card className="md:col-span-2 lg:col-span-3 shadow-none">
+    <Card className="md:col-span-2 lg:col-span-3 gap-0 py-0 shadow-none">
       <details className="group" {...detailsProps}>
         <summary className={cn(summaryClassName, "space-y-0 p-4")}>{header}</summary>
         <CardContent className="p-4 pt-0">{body}</CardContent>

@@ -36,7 +36,7 @@ export function PaginationCard({
     [">>", () => table.lastPage(), !table.getCanNextPage()],
   ];
   return (
-    <Card className="flex w-full max-w-full flex-wrap items-center gap-2 p-2 sm:w-auto">
+    <Card className="w-full max-w-full flex-row flex-wrap items-center gap-2 p-2 sm:w-auto">
       <div className="flex flex-wrap items-center gap-1">
         {pageButtons.map(([label, go, disabled]) => (
           <Button key={label} variant="ghost" size="sm" onClick={go} disabled={disabled}>

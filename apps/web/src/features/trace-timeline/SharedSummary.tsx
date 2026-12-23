@@ -1,4 +1,4 @@
-import { Alert } from "@/components/ui/alert";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { formatMs } from "@/features/page-speed-insights/shared/format";
 import type { TraceSnapshot } from "./findings";
 import { FindingsPanel } from "./FindingsPanel";
@@ -18,7 +18,11 @@ export function SharedSummary({ snapshot }: { snapshot: TraceSnapshot }) {
   ];
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <Alert>Shared summary — load the trace file for the full timeline</Alert>
+      <Alert>
+        <AlertDescription>
+          Shared summary — load the trace file for the full timeline
+        </AlertDescription>
+      </Alert>
       {snapshot.url && <p className="truncate text-xs text-muted-foreground">{snapshot.url}</p>}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
         {stats.map(([k, v]) => (

@@ -44,7 +44,7 @@ Copy [`.env.example`](.env.example) to `.env` and set:
 | `pnpm dev` / `build` / `start` | Next.js |
 | `pnpm test` / `test:watch` / `test:coverage` | Vitest (happy-dom, 80% coverage thresholds) |
 | `pnpm test:e2e` | Playwright |
-| `pnpm typecheck` | `tsgo --noEmit` |
+| `pnpm typecheck` | `tsc --noEmit` |
 | `pnpm lint` / `lint:fix` | oxlint |
 | `pnpm fmt` / `fmt:check` | oxfmt |
 | `pnpm knip` | unused code check |

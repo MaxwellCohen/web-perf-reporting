@@ -30,7 +30,7 @@ export function PercentTable({
 }) {
   const entries = Object.entries(data);
   return (
-    <Card className={cn("flex-1", className)}>
+    <Card className={cn("flex-1 gap-0 py-0", className)}>
       <div className="text-md text-center font-bold">{title}</div>
       {dateRange && (
         <div className="text-xs text-center text-muted-foreground mb-1">{dateRange}</div>

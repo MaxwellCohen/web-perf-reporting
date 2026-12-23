@@ -85,8 +85,8 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <Card>
-      <CardHeader className="pb-3">
+    <Card className="gap-1">
+      <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2">
           <h3>{title}</h3>
           {value && <span className="font-mono text-base tabular-nums">{value}</span>}

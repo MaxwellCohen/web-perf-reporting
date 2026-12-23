@@ -366,7 +366,7 @@ export default function ViewerPage({
 
   return (
     <Card className="mx-auto w-full max-w-3xl">
-      <CardHeader className="flex-row items-start justify-between gap-2 space-y-0">
+      <CardHeader className="flex items-start justify-between gap-2">
         <div className="space-y-1.5">
           <CardTitle>Run or open a report</CardTitle>
           <CardDescription>

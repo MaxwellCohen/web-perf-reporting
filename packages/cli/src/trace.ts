@@ -335,6 +335,8 @@ const round = (value: number, decimals = 2) => {
   const factor = 10 ** decimals;
   return Math.round(value * factor) / factor;
 };
+/** The engine's TraceTree roots take and return microseconds. */
+const toMicro = (milliseconds: number) => Math.round(milliseconds * 1000);
 const ms = (microseconds: number) => (Number.isFinite(microseconds) ? round(microseconds / 1000) : 0);
 const rate = (value: number, good: number, poor: number): Rating =>
   value <= good ? "good" : value <= poor ? "needs-improvement" : "poor";
@@ -756,16 +758,16 @@ function buildOverview(loaded: LoadedTrace, range?: TimeRange): OverviewReport {
     const root = new Root(thread.entries, {
       textFilter: { accept: () => true },
       filters: [],
-      startTime: minMs,
-      endTime: maxMs,
+      startTime: toMicro(minMs),
+      endTime: toMicro(maxMs),
     });
     for (const node of root.children().values()) {
       if (node.selfTime <= 0) continue;
       const name = node.event?.name ?? String(node.id ?? "");
       if (name === "MajorGC" || name === "MinorGC" || name === "GCEvent" || name.startsWith("v8.gc")) {
-        breakdown.gcMs += node.selfTime;
+        breakdown.gcMs += node.selfTime / 1000;
       } else if (name === "Layout" || name === "UpdateLayoutTree" || name === "InvalidateLayout") {
-        breakdown.layoutMs += node.selfTime;
+        breakdown.layoutMs += node.selfTime / 1000;
       } else if (
         name === "UpdateLayerTree" ||
         name === "Paint" ||
@@ -773,7 +775,7 @@ function buildOverview(loaded: LoadedTrace, range?: TimeRange): OverviewReport {
         name === "RasterTask" ||
         name === "DecodeImage"
       ) {
-        breakdown.renderingMs += node.selfTime;
+        breakdown.renderingMs += node.selfTime / 1000;
       } else if (
         name.startsWith("f:") ||
         name === "EvaluateScript" ||
@@ -784,9 +786,9 @@ function buildOverview(loaded: LoadedTrace, range?: TimeRange): OverviewReport {
         name === "FireAnimationFrame" ||
         name === "EventDispatch"
       ) {
-        breakdown.scriptingMs += node.selfTime;
+        breakdown.scriptingMs += node.selfTime / 1000;
       } else {
-        breakdown.systemMs += node.selfTime;
+        breakdown.systemMs += node.selfTime / 1000;
       }
     }
   }
@@ -960,8 +962,8 @@ function buildTasks(loaded: LoadedTrace, options: AnalyzeOptions, range?: TimeRa
     const root = new Root(thread.entries, {
       textFilter: { accept: () => true },
       filters: [],
-      startTime: range?.startMs ?? ms(bounds.min),
-      endTime: range?.endMs ?? ms(bounds.max),
+      startTime: range ? toMicro(range.startMs) : bounds.min,
+      endTime: range ? toMicro(range.endMs) : bounds.max,
     });
     for (const node of root.children().values()) {
       // Top-down roots (e.g. RunTask) often have no self time; only bottom-up ranks by it.
@@ -971,8 +973,8 @@ function buildTasks(loaded: LoadedTrace, options: AnalyzeOptions, range?: TimeRa
         // Nodes aggregate many call sites; use the node's own event time when
         // available instead of reporting the whole window's start.
         startTimeMs: node.event?.ts !== undefined ? round(ms(node.event.ts - bounds.min)) : 0,
-        durationMs: round(node.totalTime),
-        selfTimeMs: round(node.selfTime),
+        durationMs: ms(node.totalTime),
+        selfTimeMs: ms(node.selfTime),
         functionName: frame.functionName ?? node.event?.name ?? "Unknown",
         url: frame.url,
         lineNumber: frame.lineNumber,

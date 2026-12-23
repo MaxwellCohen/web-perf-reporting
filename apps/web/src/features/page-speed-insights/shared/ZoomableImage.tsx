@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 /** Dialog sizing shared by every full-screen screenshot view. */
 export const FULLSCREEN_DIALOG_CLASS =
-  "flex h-[95dvh] w-[96vw] max-w-[96vw] flex-col gap-3 p-3 sm:p-5";
+  "flex h-[95dvh] w-[96vw] max-w-[96vw] flex-col sm:max-w-[96vw] gap-3 p-3 sm:p-5";
 
 /** Cursor and hover cue for anything that opens a full-screen screenshot. */
 export const ZOOM_TRIGGER_CLASS =
@@ -17,12 +17,7 @@ export const ZOOM_TRIGGER_CLASS =
 export function FullscreenImage({ src, alt }: { src: string; alt: string }) {
   return (
     <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-lg border bg-muted/40 p-2">
-      <img
-        src={src}
-        alt={alt}
-        className="size-full object-contain"
-        decoding="async"
-      />
+      <img src={src} alt={alt} className="size-full object-contain" decoding="async" />
     </div>
   );
 }

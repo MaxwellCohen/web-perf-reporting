@@ -1,12 +1,12 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
-import { useTransition, startTransition } from "react";
+import { type ComponentProps, startTransition, useTransition } from "react";
 
-import { Button, ButtonProps } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-interface CopyButtonProps extends ButtonProps {
+interface CopyButtonProps extends ComponentProps<typeof Button> {
   text: string;
   /** Reset delay in ms (default 2000). Use smaller values in tests. */
   resetDelay?: number;

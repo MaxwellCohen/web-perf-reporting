@@ -51,7 +51,7 @@ export function HistoricalPerformanceCard({
     return null;
   }
   return (
-    <Card className="grid h-full grid-rows-[2.5rem_1fr_1fr_4rem] gap-3">
+    <Card className="grid h-full grid-rows-[2.5rem_1fr_1fr_4rem] gap-3 py-0">
       <h3 className="text-md self-center justify-self-center text-center font-bold">{title}</h3>
       <div className="grid-row-[auto_1fr] grid">
         <h4 className="px-2 text-sm text-muted-foreground">Density</h4>

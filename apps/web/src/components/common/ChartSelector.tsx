@@ -27,7 +27,8 @@ export function ChartSelector<T extends string>({
 
   return (
     <Select onValueChange={onValueChange}>
-      <SelectTrigger className="mb-2 w-[160px] text-xs" id={id}>
+      {/* The placeholder names the default option, so it shouldn't look unset. */}
+      <SelectTrigger className="mb-2 w-[160px] text-xs data-[placeholder]:text-foreground" id={id}>
         <SelectValue placeholder={cleanOptions[0].label} className="text-xs" />
       </SelectTrigger>
       <SelectContent>
