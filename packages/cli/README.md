@@ -3,6 +3,7 @@
 Agent-ready web performance CLI and MCP server. Requires Node 20+.
 
 - **Audit**: runs Lighthouse on a URL and prints a ranked report (analysis by the Web Perf Report API). Needs Chrome.
+- **Compare**: runs Lighthouse on two URLs in interleaved order and says which metrics changed by more than the noise. Needs Chrome.
 - **Stream**: measures when each chunk of a page's streamed HTML arrives.
 - **Delivery**: checks for ghost errors (2xx responses with incomplete bodies); works for localhost.
 - **Trace**: analyzes a Chrome Performance panel trace locally with the DevTools trace engine.
@@ -22,6 +23,27 @@ npx -y @maxwellcohen/web-perf-report --file report.json                         
 | `--format` | `md` (default), `json` |
 | `--file <path>` | analyze an existing Lighthouse/PSI JSON instead of running Lighthouse |
 | `--api <url>` | API base; or env `WEB_PERF_REPORT_API` (default `https://web-perf-report.vercel.app`) |
+
+## Compare
+
+```sh
+npx -y @maxwellcohen/web-perf-report compare http://localhost:3000 http://localhost:3001   # A = baseline, B = candidate
+npx -y @maxwellcohen/web-perf-report compare https://example.com https://example.com       # same URL twice: noise floor only
+npx -y @maxwellcohen/web-perf-report verify .web-perf-report/compare-<timestamp>.json
+```
+
+Runs Lighthouse on both URLs in interleaved order (ABBA, BAAB, …) so machine drift affects both sides equally, then reports performance score, FCP, LCP, TBT, CLS and Speed Index as `improved`, `regressed` or `within noise`. A single before/after pair of audits cannot tell a real change from jitter; this can.
+
+| Option | Values |
+|--------|--------|
+| `--runs` | Lighthouse runs per side, 4–20 (default 5). Total runs are twice this, at roughly 30–90 s each |
+| `--device` | `mobile` (default), `desktop` |
+| `--out <dir>` | where the manifest is written (default `.web-perf-report`) |
+| `--format` | `md` (default), `json` |
+
+- **Noise floor**: each side's runs are split into two alternating halves and compared with themselves (an A/A test). The floor is twice the larger gap, and a metric only counts as changed when the difference in medians exceeds it. More runs give a steadier floor.
+- **Manifest**: every comparison writes a JSON file with each run's raw values, the run order, tool and Lighthouse versions, and a checksum. If any run fails, the comparison stops and nothing is written.
+- **`verify <manifest>`** recomputes the verdicts from the recorded runs and checks the checksum; it exits 1 on a mismatch. Use it to gate an automated loop on measurements that exist on disk. It catches edited or invented summaries, not a deliberately forged file.
 
 ## Stream
 
@@ -83,6 +105,8 @@ Notes:
 | Tool | Input | Speed |
 |------|-------|-------|
 | `audit_site` | `url`, `device?` | ~30–90 s |
+| `compare_audits` | `baselineUrl`, `candidateUrl`, `device?`, `runs?`, `outDir?` | 2 × runs × ~30–90 s |
+| `verify_comparison` | manifest `file` | local, fast |
 | `analyze_report` | Lighthouse/PSI report JSON | fast |
 | `measure_stream` | `url`, `compareUrl?` | a few seconds |
 | `check_delivery` | `url`, `ua?`, `runs?`, `slowRead?` | a few seconds |

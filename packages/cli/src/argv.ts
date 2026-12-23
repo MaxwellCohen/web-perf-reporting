@@ -18,7 +18,7 @@ export const TRACE_VALUE_FLAGS = [
   "--grep",
 ];
 
-const VALUE_FLAGS = new Set(["--device", "--format", "--file", "--api", ...TRACE_VALUE_FLAGS]);
+const VALUE_FLAGS = new Set(["--device", "--format", "--file", "--api", "--runs", "--out", "--ua", ...TRACE_VALUE_FLAGS]);
 
 /** argv without its first positional (the subcommand name), keeping flags and their values. */
 export function dropFirstPositional(argv: string[]): string[] {

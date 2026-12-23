@@ -15,7 +15,13 @@ export function buildLlmsTxt(siteUrl: string): string {
 
    Options: \`--device mobile|desktop|both\`, \`--format md|json\`, \`--file report.json\` (analyze an existing Lighthouse/PSI JSON). Lighthouse runs locally, so localhost and dev/preview servers work. Audit a production build (e.g. \`next build && next start\`), not a dev server.
 
-   MCP: to give your agent \`audit_site\`, \`analyze_report\`, \`measure_stream\`, \`check_delivery\` and \`analyze_trace\` tools, add this stdio server config: \`{"command":"npx","args":["-y","@maxwellcohen/web-perf-report","mcp"]}\`
+   Did a change help? Compare two builds instead of auditing each once (one audit cannot tell a real change from run-to-run noise):
+
+   npx -y @maxwellcohen/web-perf-report compare http://localhost:3000 http://localhost:3001
+
+   A = baseline, B = candidate. It interleaves Lighthouse runs (default 5 per side; \`--runs 4..20\`, \`--device mobile|desktop\`), measures a noise floor from the runs themselves, and reports each metric as improved, regressed or within noise. Only act on improved/regressed. It writes the raw measurements to \`.web-perf-report/compare-<timestamp>.json\`; \`web-perf-report verify <file>\` re-checks that file and exits 1 if it was edited or its verdicts do not follow from its runs, so quote the manifest rather than numbers from memory. Slow: 2 x runs audits.
+
+   MCP: to give your agent \`audit_site\`, \`compare_audits\`, \`verify_comparison\`, \`analyze_report\`, \`measure_stream\`, \`check_delivery\` and \`analyze_trace\` tools, add this stdio server config: \`{"command":"npx","args":["-y","@maxwellcohen/web-perf-report","mcp"]}\`
 
 2. Alternative / manual: run Lighthouse yourself and POST the JSON.
 

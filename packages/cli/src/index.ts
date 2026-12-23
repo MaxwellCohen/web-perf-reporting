@@ -86,12 +86,81 @@ const delivery = defineCommand({
   },
 });
 
+const compare = defineCommand({
+  meta: {
+    name: "web-perf-report compare",
+    description:
+      "Compare two URLs (A = baseline, B = candidate) with interleaved Lighthouse runs. Reports each metric as improved, regressed or within noise, and writes a manifest of the raw measurements.",
+  },
+  args: {
+    baseline: { type: "positional", required: true, description: "Baseline URL (A)" },
+    candidate: { type: "positional", required: true, description: "Candidate URL (B)" },
+    device: { type: "string", default: "mobile", description: "mobile | desktop" },
+    runs: { type: "string", default: "5", description: "Lighthouse runs per side (4–20)" },
+    out: { type: "string", default: ".web-perf-report", description: "Directory for the measurement manifest" },
+    format: { type: "string", default: "md", description: "md | json" },
+  },
+  async run({ args }) {
+    if (!["mobile", "desktop"].includes(args.device)) {
+      console.error("Error: --device must be mobile or desktop");
+      process.exit(1);
+    }
+    if (!["md", "json"].includes(args.format)) {
+      console.error("Error: --format must be md or json");
+      process.exit(1);
+    }
+    try {
+      const { runCompare } = await import("./compare.js");
+      const out = await runCompare({
+        baseline: args.baseline,
+        candidate: args.candidate,
+        device: args.device as "mobile" | "desktop",
+        runs: Number(args.runs),
+        outDir: args.out,
+        format: args.format as Format,
+        onProgress: (m) => console.error(m),
+      });
+      process.stdout.write(`${out}\n`);
+    } catch (e) {
+      console.error(`Error: ${e instanceof Error ? e.message : String(e)}`);
+      process.exit(1);
+    }
+  },
+});
+
+const verify = defineCommand({
+  meta: {
+    name: "web-perf-report verify",
+    description:
+      "Check a compare manifest: the checksum matches and the summary follows from the recorded runs. Exits 1 if not.",
+  },
+  args: {
+    file: { type: "positional", required: true, description: "Manifest written by `compare`" },
+    format: { type: "string", default: "md", description: "md | json" },
+  },
+  async run({ args }) {
+    if (!["md", "json"].includes(args.format)) {
+      console.error("Error: --format must be md or json");
+      process.exit(1);
+    }
+    try {
+      const { runVerify } = await import("./compare.js");
+      const { ok, output } = await runVerify(args.file, args.format as Format);
+      process.stdout.write(`${output}\n`);
+      if (!ok) process.exit(1);
+    } catch (e) {
+      console.error(`Error: ${e instanceof Error ? e.message : String(e)}`);
+      process.exit(1);
+    }
+  },
+});
+
 const main = defineCommand({
   meta: {
     name: "web-perf-report",
     version,
     description:
-      "Run Lighthouse on a URL and print a ranked performance report. Subcommands: `trace`, `stream`, `delivery`, `mcp`.",
+      "Run Lighthouse on a URL and print a ranked performance report. Subcommands: `compare`, `verify`, `trace`, `stream`, `delivery`, `mcp`.",
   },
   args: {
     url: { type: "positional", required: false, description: "URL to audit" },
@@ -130,6 +199,8 @@ const argv = process.argv.slice(2);
 const sub = firstPositional(argv);
 if (sub === "stream") void runMain(stream, { rawArgs: dropFirstPositional(argv) });
 else if (sub === "delivery") void runMain(delivery, { rawArgs: dropFirstPositional(argv) });
+else if (sub === "compare") void runMain(compare, { rawArgs: dropFirstPositional(argv) });
+else if (sub === "verify") void runMain(verify, { rawArgs: dropFirstPositional(argv) });
 else if (sub === "mcp") void runMain(mcp);
 else if (sub === "trace") {
   const { runTraceCli } = await import("./traceCli.js");

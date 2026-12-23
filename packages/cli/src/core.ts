@@ -103,7 +103,7 @@ function runNpx(args: string[]): Promise<void> {
   });
 }
 
-async function runLighthouse(url: string, device: "mobile" | "desktop"): Promise<unknown> {
+export async function runLighthouse(url: string, device: "mobile" | "desktop"): Promise<unknown> {
   const dir = await mkdtemp(join(tmpdir(), "web-perf-report-"));
   try {
     const out = join(dir, `${device}.json`);

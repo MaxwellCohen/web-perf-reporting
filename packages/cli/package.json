@@ -1,7 +1,7 @@
 {
   "name": "@maxwellcohen/web-perf-report",
-  "version": "0.4.0",
-  "description": "Agent-ready web performance CLI and MCP server: Lighthouse audits, streamed-HTML timing, delivery/ghost checks, and Chrome trace analysis.",
+  "version": "0.5.0",
+  "description": "Agent-ready web performance CLI and MCP server: Lighthouse audits and noise-aware comparisons, streamed-HTML timing, delivery/ghost checks, and Chrome trace analysis.",
   "license": "MIT",
   "author": "Maxwell Cohen",
   "type": "module",

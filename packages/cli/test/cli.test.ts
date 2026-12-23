@@ -31,6 +31,22 @@ describe("cli entry", () => {
     expect(badUa.stderr).toContain("--ua must be googlebot or chrome");
   });
 
+  it("routes compare and verify and validates their options", () => {
+    const help = spawnSync("node", [bin, "compare", "--help"], { encoding: "utf8" });
+    expect(help.status).toBe(0);
+    expect(help.stdout).toContain("web-perf-report compare");
+
+    const badRuns = spawnSync("node", [bin, "compare", "http://a.test", "http://b.test", "--runs", "2"], {
+      encoding: "utf8",
+    });
+    expect(badRuns.status).toBe(1);
+    expect(badRuns.stderr).toContain("runs must be a whole number from 4 to 20");
+
+    const missing = spawnSync("node", [bin, "verify", "/nonexistent/manifest.json"], { encoding: "utf8" });
+    expect(missing.status).toBe(1);
+    expect(missing.stderr).toContain("Could not read manifest");
+  });
+
   it("rejects bad trace options before parsing the trace", () => {
     const badFormat = spawnSync("node", [bin, "trace", "f.json", "--format", "xml"], { encoding: "utf8" });
     expect(badFormat.status).toBe(1);

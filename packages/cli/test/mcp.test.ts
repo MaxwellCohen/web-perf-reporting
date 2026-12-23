@@ -31,14 +31,16 @@ async function connect() {
 const firstText = (result: { content: unknown }) =>
   (result.content as Array<{ type: string; text: string }>)[0].text;
 
-it("lists audit_site, analyze_report, measure_stream, check_delivery and analyze_trace", async () => {
+it("lists every tool", async () => {
   const { tools } = await (await connect()).listTools();
   expect(tools.map((t) => t.name).sort()).toEqual([
     "analyze_report",
     "analyze_trace",
     "audit_site",
     "check_delivery",
+    "compare_audits",
     "measure_stream",
+    "verify_comparison",
   ]);
 });
 

@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { DEFAULT_COMPARE_RUNS, MAX_COMPARE_RUNS, MIN_COMPARE_RUNS, runCompare, runVerify } from "./compare.js";
 import { postReport, runAudit } from "./core.js";
 import { runDelivery } from "./delivery.js";
 import { runStream } from "./stream.js";
@@ -48,6 +49,63 @@ export function createServer(): McpServer {
         return text(
           await runAudit({ url, device: device ?? "both", format: "md", onProgress: (m) => console.error(m) }),
         );
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
+
+  server.registerTool(
+    "compare_audits",
+    {
+      description:
+        "Compare two URLs (baseline vs candidate, e.g. before/after builds on two ports) with interleaved Lighthouse runs on this machine. Returns each metric (performance score, FCP, LCP, TBT, CLS, Speed Index) as improved, regressed or within noise, judged against a noise floor measured from the runs themselves, and writes a manifest of the raw measurements to disk. Use it instead of two audit_site calls to decide whether a change really helped. Pass the same URL twice to measure the noise floor alone. Requires Node and Chrome. Slow: about 30-90 seconds per run and 2 x runs in total (default 10 runs), so allow a very long timeout.",
+      inputSchema: {
+        baselineUrl: z.string().url().describe("Baseline URL (A), e.g. http://localhost:3000"),
+        candidateUrl: z.string().url().describe("Candidate URL (B), e.g. http://localhost:3001"),
+        device: z.enum(["mobile", "desktop"]).optional().describe("Device profile; default 'mobile'"),
+        runs: z
+          .number()
+          .int()
+          .min(MIN_COMPARE_RUNS)
+          .max(MAX_COMPARE_RUNS)
+          .optional()
+          .describe(`Lighthouse runs per side (${MIN_COMPARE_RUNS}–${MAX_COMPARE_RUNS}); default ${DEFAULT_COMPARE_RUNS}`),
+        outDir: z.string().optional().describe("Directory for the manifest; default .web-perf-report in the working directory"),
+      },
+    },
+    async ({ baselineUrl, candidateUrl, device, runs, outDir }) => {
+      try {
+        return text(
+          await runCompare({
+            baseline: baselineUrl,
+            candidate: candidateUrl,
+            device,
+            runs,
+            outDir,
+            format: "md",
+            onProgress: (m) => console.error(m),
+          }),
+        );
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
+
+  server.registerTool(
+    "verify_comparison",
+    {
+      description:
+        "Check a manifest written by compare_audits: its checksum matches and its verdicts follow from the recorded runs. Use it as a gate before accepting a claimed performance win. Local and fast.",
+      inputSchema: {
+        file: z.string().describe("Path to the manifest JSON written by compare_audits"),
+      },
+    },
+    async ({ file }) => {
+      try {
+        const { ok, output } = await runVerify(file);
+        return ok ? text(output) : fail(output);
       } catch (e) {
         return fail(e);
       }
